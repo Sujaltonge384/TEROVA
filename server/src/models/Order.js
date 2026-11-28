@@ -42,6 +42,14 @@ const orderSchema = new mongoose.Schema(
     subtotalAmount: { type: Number, default: 0 },
     couponCode: { type: String, default: '' },
     discountAmount: { type: Number, default: 0 },
+    vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    vendorName: { type: String, default: 'Verdant Hide House' },
+    itemStatus: {
+  type: String,
+  enum: ['Placed', 'Processing', 'Ready to Ship', 'Shipped', 'Delivered', 'Cancelled'],
+  default: 'Placed',
+},
+   trackingNumber: { type: String, default: '' },
   },
   { timestamps: true }
 );

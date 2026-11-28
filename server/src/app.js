@@ -90,6 +90,7 @@ app.use('/api/v1/orders', require('./routes/orderRoutes'));
 app.use('/api/v1/admin', require('./routes/adminRoutes'));
 app.use('/api/v1/coupons', require('./routes/couponRoutes'));
 app.use('/api/v1/support', require('./routes/supportRoutes'));
+app.use('/api/v1/vendor', require('./routes/vendorRoutes'));
 app.use(errorHandler);
 
 module.exports = app;

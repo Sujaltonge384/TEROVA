@@ -106,6 +106,11 @@ export default function Footer() {
                   All Editions
                 </Link>
               </li>
+               <li>
+                <Link href="/vendor" className="hover:text-white transition text-[#D4AF37]">
+                  Sell With Us (Vendor)
+                </Link>
+              </li>
               <li>
                 <Link href="/admin" className="hover:text-white transition">
                   Admin Console

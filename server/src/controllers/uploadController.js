@@ -8,15 +8,14 @@ exports.uploadImage = asyncHandler(async (req, res) => {
     !process.env.CLOUDINARY_API_KEY ||
     !process.env.CLOUDINARY_API_SECRET
   ) {
-    const err = new Error('Cloudinary is not configured yet. Add keys in server/.env or paste an image URL.');
-    err.statusCode = 400;
-    throw err;
+    throw Object.assign(
+      new Error('Cloudinary is not configured yet. Add keys in server/.env or paste a file URL.'),
+      { statusCode: 400 }
+    );
   }
 
   if (!req.file) {
-    const err = new Error('Please choose an image file (PNG, JPG, or WebP)');
-    err.statusCode = 400;
-    throw err;
+    throw Object.assign(new Error('Please select a PNG, JPG, WebP, or PDF file'), { statusCode: 400 });
   }
 
   cloudinary.config({
@@ -27,7 +26,7 @@ exports.uploadImage = asyncHandler(async (req, res) => {
 
   const result = await new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      { folder: 'verdant-hide/products', resource_type: 'image' },
+      { folder: 'verdant-hide/uploads', resource_type: 'auto' },
       (error, resUpload) => {
         if (error) reject(error);
         else resolve(resUpload);

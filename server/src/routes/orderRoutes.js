@@ -9,18 +9,21 @@ const {
   getMyOrders,
   getAllOrders,
   updateOrderStatus,
+  requestReturnOrCancel,
 } = require('../controllers/orderController');
 
 const placeOrderSchema = z.object({
   items: z
-    .array(
-      z.object({
-        productId: z.string().min(1),
-        variantId: z.string().min(1),
-        quantity: z.number().int().min(1),
-      })
-    )
-    .min(1),
+  .array(
+    z.object({
+      productId: z.string().min(1),
+      variantId: z.string().min(1),
+      slug: z.string().optional(),
+      colorName: z.string().optional(),
+      quantity: z.number().int().min(1),
+    })
+  )
+  .min(1),
   shippingAddress: z.object({
     fullName: z.string().min(2, 'Full name is required'),
     phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
@@ -38,5 +41,6 @@ router.post('/', protect, validate(placeOrderSchema), createOrder);
 router.get('/my-orders', protect, getMyOrders);
 router.get('/', protect, adminOnly, getAllOrders);
 router.patch('/:id/status', protect, adminOnly, updateOrderStatus);
+router.post('/:id/return-request', protect, requestReturnOrCancel);
 
 module.exports = router;

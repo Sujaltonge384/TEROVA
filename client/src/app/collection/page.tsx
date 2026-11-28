@@ -11,12 +11,23 @@ import { useStore } from '@/context/StoreContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 
+const MATERIAL_PILLS = [
+  { id: 'all', label: 'All Materials' },
+  { id: 'cactus', label: 'Cactus Leather' },
+  { id: 'apple', label: 'Apple Leather' },
+  { id: 'pineapple', label: 'Pineapple & Cork' },
+  { id: 'corn', label: 'Corn Bio-Leather' },
+  { id: 'mirum', label: 'MIRUM' },
+];
+
 function CollectionContent() {
   const searchParams = useSearchParams();
   const initialCat = searchParams.get('category') || 'all';
+  const initialMat = searchParams.get('material') || 'all';
 
   const [selectedCat, setSelectedCat] = useState(initialCat);
-  const [materialFilter, setMaterialFilter] = useState('all');
+  const [materialFilter, setMaterialFilter] = useState(initialMat);
+  const [vendorFilter, setVendorFilter] = useState('all');
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [items, setItems] = useState<any[]>(PRODUCTS);
@@ -25,6 +36,7 @@ function CollectionContent() {
 
   useEffect(() => {
     setSelectedCat(searchParams.get('category') || 'all');
+    setMaterialFilter(searchParams.get('material') || 'all');
   }, [searchParams]);
 
   useEffect(() => {
@@ -41,9 +53,14 @@ function CollectionContent() {
     ? CATEGORIES
     : [...CATEGORIES, { id: 'accessories', label: 'Accessories' }];
 
+  const vendorNames = Array.from(
+    new Set(items.map((p) => p.vendorName || 'Verdant Hide House'))
+  ) as string[];
+
   const resetFilters = () => {
     setSelectedCat('all');
     setMaterialFilter('all');
+    setVendorFilter('all');
     setSortBy('featured');
     setInStockOnly(false);
   };
@@ -54,6 +71,11 @@ function CollectionContent() {
       materialFilter === 'all'
         ? true
         : p.material?.toLowerCase().includes(materialFilter.toLowerCase())
+    )
+    .filter((p) =>
+      vendorFilter === 'all'
+        ? true
+        : (p.vendorName || 'Verdant Hide House') === vendorFilter
     )
     .filter((p) => {
       if (!inStockOnly) return true;
@@ -68,7 +90,11 @@ function CollectionContent() {
     });
 
   const hasActiveFilters =
-    selectedCat !== 'all' || materialFilter !== 'all' || inStockOnly || sortBy !== 'featured';
+    selectedCat !== 'all' ||
+    materialFilter !== 'all' ||
+    vendorFilter !== 'all' ||
+    inStockOnly ||
+    sortBy !== 'featured';
 
   return (
     <div className="min-h-screen bg-[#F6F4EF] text-[#16171A] flex flex-col justify-between">
@@ -76,10 +102,10 @@ function CollectionContent() {
 
       <main className="mx-auto w-full max-w-7xl flex-1 pt-28 pb-20 px-4 sm:px-6 md:px-12">
         {/* Header + Category Pills */}
-        <div className="mb-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div className="mb-6 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#5A6344]">
-              Verdant Hide Atelier
+              Plant-Based Leather Marketplace
             </p>
             <h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight md:text-5xl">
               The Collection
@@ -103,28 +129,51 @@ function CollectionContent() {
           </div>
         </div>
 
-        {/* Filter & Sort Bar */}
+        {/* Prominent Material Filter Pills */}
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 mr-2">
+            Material:
+          </span>
+          {MATERIAL_PILLS.map((mat) => (
+            <button
+              key={mat.id}
+              onClick={() => setMaterialFilter(mat.id)}
+              className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                materialFilter === mat.id
+                  ? 'bg-[#5A6344] text-white shadow-xs'
+                  : 'bg-white border border-black/10 text-neutral-700 hover:bg-black/5'
+              }`}
+            >
+              {mat.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Brand, Availability & Sort Bar */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-4 shadow-2xs border border-black/5">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-400 mr-1">
-              <SlidersHorizontal className="h-3.5 w-3.5" /> Filter:
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Refine:
             </span>
 
             <select
-              aria-label="Filter by material"
-              value={materialFilter}
-              onChange={(e) => setMaterialFilter(e.target.value)}
+              aria-label="Filter by brand or seller"
+              value={vendorFilter}
+              onChange={(e) => setVendorFilter(e.target.value)}
               className="rounded-full border border-black/15 bg-white px-4 py-2 text-xs font-bold outline-none"
             >
-              <option value="all">All Materials</option>
-              <option value="cactus">Cactus Bio-Leather</option>
-              <option value="apple">Apple Bio-Leather</option>
-              <option value="pineapple">Pineapple &amp; Cork</option>
-              <option value="corn">Corn Bio-Leather</option>
+              <option value="all">All Brands / Sellers</option>
+              {vendorNames.map((vn) => (
+                <option key={vn} value={vn}>
+                  {vn}
+                </option>
+              ))}
             </select>
 
             <label className="inline-flex items-center gap-2 rounded-full border border-black/10 px-4 py-2 text-xs font-bold cursor-pointer hover:bg-neutral-50">
               <input
+                id="col-instock"
+                name="inStockOnly"
                 type="checkbox"
                 checked={inStockOnly}
                 onChange={(e) => setInStockOnly(e.target.checked)}
@@ -164,7 +213,7 @@ function CollectionContent() {
           <div className="rounded-3xl bg-white p-12 text-center space-y-4 shadow-xs">
             <h2 className="text-xl font-extrabold">No matching pieces found</h2>
             <p className="text-sm text-neutral-500">
-              Try clearing your material or availability filters to view the full collection.
+              Try clearing your material, brand, or availability filters to view all products.
             </p>
             <button
               onClick={resetFilters}
@@ -227,6 +276,13 @@ function CollectionContent() {
                         {product.name}
                       </h2>
                     </Link>
+
+                    <p className="text-[11px] font-semibold text-neutral-500">
+                      Sold by{' '}
+                      <strong className="text-black">
+                        {product.vendorName || 'Verdant Hide House'}
+                      </strong>
+                    </p>
 
                     {/* Colour Dots */}
                     {product.variants?.length > 0 && (

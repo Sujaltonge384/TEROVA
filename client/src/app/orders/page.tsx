@@ -3,16 +3,20 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Package } from 'lucide-react';
+import { Package, Truck } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 
 export default function MyOrdersPage() {
-  const { user, setIsProfileOpen } = useStore();
+  const { user, setIsProfileOpen, showToast } = useStore();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [returnOrder, setReturnOrder] = useState<any>(null);
+  const [returnReason, setReturnReason] = useState('');
+  const [returnType, setReturnType] = useState<'Return' | 'Cancellation'>('Return');
+  const [submittingReturn, setSubmittingReturn] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -20,16 +24,38 @@ export default function MyOrdersPage() {
       return;
     }
     apiFetch<{ orders: any[] }>('/orders/my-orders')
-      .then((res) => setOrders(res.orders))
+      .then((res) => setOrders(res.orders || []))
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [user]);
+
+  const handleSubmitReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!returnOrder) return;
+    setSubmittingReturn(true);
+    try {
+      const res = await apiFetch<{ returnRequest: any }>(
+        `/orders/${returnOrder._id}/return-request`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ type: returnType, reason: returnReason }),
+        }
+      );
+      showToast(`Request ${res.returnRequest.rmaNumber} submitted!`, 'success');
+      setReturnOrder(null);
+      setReturnReason('');
+    } catch (err: any) {
+      showToast(err.message || 'Could not submit request', 'error');
+    } finally {
+      setSubmittingReturn(false);
+    }
+  };
 
   return (
     <div className="min-h-screen flex flex-col justify-between bg-[#F6F4EF] text-[#16171A]">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 pt-28 pb-20 px-6 md:px-12">
+      <main className="mx-auto w-full max-w-5xl flex-1 pt-28 pb-20 px-4 sm:px-6 md:px-12">
         <h1 className="mb-8 text-3xl font-black md:text-4xl">My Orders</h1>
 
         {!user ? (
@@ -52,7 +78,7 @@ export default function MyOrdersPage() {
               href="/collection"
               className="inline-block rounded-full bg-[#16171A] px-7 py-3 text-xs font-bold uppercase tracking-widest text-white"
             >
-              Shop Collection
+              Explore Collection
             </Link>
           </div>
         ) : (
@@ -67,36 +93,116 @@ export default function MyOrdersPage() {
                     </span>
                   </div>
                   <span className="rounded-full bg-[#E6EBE0] px-3.5 py-1 text-xs font-bold text-[#3F4D32]">
-                    {order.orderStatus}
+                    Order: {order.orderStatus}
                   </span>
                 </div>
+
+                {/* Per-Item Multi-Vendor Status & Tracking */}
                 <div className="space-y-3">
                   {order.items.map((item: any, idx: number) => (
-                    <div key={idx} className="flex items-center gap-4 text-sm">
+                    <div
+                      key={idx}
+                      className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#F9F8F5] p-3 text-sm"
+                    >
                       <img
                         src={item.imageUrl}
                         alt={item.name}
-                        className="h-12 w-12 rounded-lg bg-[#F6F4EF] object-contain p-1"
+                        className="h-14 w-14 rounded-xl bg-white object-contain p-1"
                       />
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-[180px]">
                         <p className="font-bold">{item.name}</p>
                         <p className="text-xs text-neutral-500">
-                          {item.colorName} × {item.quantity}
+                          {item.colorName} × {item.quantity} · Sold by{' '}
+                          <strong className="text-black">
+                            {item.vendorName || 'Verdant Hide House'}
+                          </strong>
                         </p>
+                        {item.trackingNumber && (
+                          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#163C30]">
+                            <Truck className="h-3 w-3" /> Tracking: {item.trackingNumber}
+                          </p>
+                        )}
                       </div>
-                      <p className="font-bold">₹{(item.price * item.quantity).toLocaleString('en-IN')}</p>
+                      <div className="text-right space-y-1">
+                        <p className="font-bold">
+                          ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                        </p>
+                        <span className="inline-block rounded-full bg-white border border-black/10 px-2.5 py-0.5 text-[10px] font-bold uppercase">
+                          {item.itemStatus || order.orderStatus}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
-                <div className="flex justify-between border-t border-black/10 pt-3 text-sm font-black">
-                  <span>Total</span>
-                  <span>₹{order.totalAmount.toLocaleString('en-IN')}</span>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-3 text-sm font-black">
+                  <span className="text-xs font-semibold text-neutral-500">
+                    {order.couponCode
+                      ? `Promo ${order.couponCode} applied (−₹${(order.discountAmount || 0).toLocaleString('en-IN')})`
+                      : 'Standard Free Delivery'}
+                  </span>
+
+                  <div className="flex items-center gap-4">
+                    {order.orderStatus !== 'Cancelled' && (
+                      <button
+                        onClick={() => {
+                          setReturnOrder(order);
+                          setReturnType(order.orderStatus === 'Delivered' ? 'Return' : 'Cancellation');
+                        }}
+                        className="rounded-full border border-black/20 px-4 py-1.5 text-xs font-bold hover:bg-neutral-100"
+                      >
+                        {order.orderStatus === 'Delivered' ? 'Request Return' : 'Request Cancel'}
+                      </button>
+                    )}
+                    <span>Total: ₹{order.totalAmount.toLocaleString('en-IN')}</span>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
         )}
       </main>
+
+      {/* Return / Cancellation Request Modal */}
+      {returnOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleSubmitReturn}
+            className="w-full max-w-md rounded-3xl bg-white p-6 space-y-4 shadow-2xl"
+          >
+            <h3 className="text-lg font-black">
+              {returnType} Request — {returnOrder.orderNumber}
+            </h3>
+            <textarea
+              id="return-reason"
+              name="reason"
+              required
+              minLength={5}
+              rows={3}
+              value={returnReason}
+              onChange={(e) => setReturnReason(e.target.value)}
+              placeholder="Tell us the reason (min 5 characters)..."
+              className="w-full rounded-xl border border-black/15 p-3 text-sm outline-none focus:border-black"
+            />
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setReturnOrder(null)}
+                className="flex-1 rounded-full border py-2.5 text-xs font-bold"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReturn}
+                className="flex-1 rounded-full bg-[#16171A] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+              >
+                {submittingReturn ? 'Submitting...' : 'Submit Request'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <Footer />
     </div>

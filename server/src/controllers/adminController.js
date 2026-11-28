@@ -3,22 +3,31 @@ const Order = require('../models/Order');
 const Product = require('../models/Product');
 const User = require('../models/User');
 const StoreConfig = require('../models/StoreConfig');
+const ReturnRequest = require('../models/ReturnRequest');
+const AuditLog = require('../models/AuditLog');
 const asyncHandler = require('../utils/asyncHandler');
+const { logAudit } = require('../utils/audit');
 
-// Replace exports.getOverview in server/src/controllers/adminController.js
 exports.getOverview = asyncHandler(async (req, res) => {
-  const [orders, products, customers] = await Promise.all([
+  const [orders, products, customers, vendors, staff, returns, auditLogs] = await Promise.all([
     Order.find().populate('user', 'name email').sort({ createdAt: -1 }),
     Product.find().sort({ displayOrder: 1, createdAt: -1 }),
     User.find({ role: 'customer' }).select('name email phone createdAt').sort({ createdAt: -1 }),
+    User.find({ role: 'vendor' }).select('-password').sort({ createdAt: -1 }),
+    User.find({ role: { $in: ['admin', 'staff'] } }).select('-password').sort({ createdAt: -1 }),
+    ReturnRequest.find().populate('user', 'name email').sort({ createdAt: -1 }),
+    AuditLog.find().sort({ createdAt: -1 }).limit(60),
   ]);
 
   const validOrders = orders.filter((o) => o.orderStatus !== 'Cancelled');
   const totalRevenue = validOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
   const aov = validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
 
-  const activeListings = products.filter((p) => p.isActive).length;
+  const activeListings = products.filter((p) => p.isActive && p.approvalStatus === 'approved').length;
   const draftListings = products.filter((p) => !p.isActive).length;
+  const pendingVendors = vendors.filter((v) => v.vendorProfile?.status === 'pending').length;
+  const pendingProducts = products.filter((p) => p.approvalStatus === 'pending').length;
+  const openReturns = returns.filter((r) => !['Refunded', 'Rejected'].includes(r.status)).length;
 
   let lowStockCount = 0;
   let soldOutCount = 0;
@@ -32,7 +41,13 @@ exports.getOverview = asyncHandler(async (req, res) => {
     });
   });
 
-  // 1. Last 7 Days Revenue & Order Trend
+  // Vendor Commission Map
+  const vendorCommissionMap = {};
+  vendors.forEach((v) => {
+    vendorCommissionMap[v._id.toString()] = v.vendorProfile?.commissionRate ?? 15;
+  });
+
+  // Last 7 Days Trend
   const dailyMap = {};
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -50,11 +65,12 @@ exports.getOverview = asyncHandler(async (req, res) => {
   });
   const dailyTrend = Object.values(dailyMap);
 
-  // 2. Category Revenue, Top Products & Payment Split
   const categoryRevenueMap = {};
   const topProductMap = {};
+  const payoutMap = {};
   const paymentSplit = { UPI: 0, CARD: 0, COD: 0 };
   const statusCounts = { Placed: 0, Processing: 0, Shipped: 0, Delivered: 0, Cancelled: 0 };
+  let totalPlatformCommission = 0;
 
   orders.forEach((o) => {
     if (statusCounts[o.orderStatus] !== undefined) statusCounts[o.orderStatus] += 1;
@@ -74,6 +90,29 @@ exports.getOverview = asyncHandler(async (req, res) => {
       }
       topProductMap[item.name].units += item.quantity || 1;
       topProductMap[item.name].revenue += lineTotal;
+
+      // Vendor Payout Ledger
+      const vKey = item.vendor ? item.vendor.toString() : 'house';
+      const vName = item.vendorName || 'Verdant Hide House';
+      const commRate = item.vendor ? (vendorCommissionMap[vKey] ?? 15) : 0;
+      const commAmt = Math.round((lineTotal * commRate) / 100);
+      totalPlatformCommission += commAmt;
+
+      if (!payoutMap[vKey]) {
+        payoutMap[vKey] = {
+          vendorId: vKey,
+          storeName: vName,
+          commissionRate: commRate,
+          grossSales: 0,
+          platformCommission: 0,
+          netPayable: 0,
+          unitsSold: 0,
+        };
+      }
+      payoutMap[vKey].grossSales += lineTotal;
+      payoutMap[vKey].platformCommission += commAmt;
+      payoutMap[vKey].netPayable += lineTotal - commAmt;
+      payoutMap[vKey].unitsSold += item.quantity || 1;
     });
   });
 
@@ -85,13 +124,20 @@ exports.getOverview = asyncHandler(async (req, res) => {
     .sort((a, b) => b.revenue - a.revenue)
     .slice(0, 5);
 
+  const vendorPayouts = Object.values(payoutMap).sort((a, b) => b.grossSales - a.grossSales);
+
   res.json({
     success: true,
     stats: {
       totalRevenue,
+      totalPlatformCommission,
       aov,
       totalOrders: orders.length,
       totalCustomers: customers.length,
+      totalVendors: vendors.length,
+      pendingVendors,
+      pendingProducts,
+      openReturns,
       activeListings,
       draftListings,
       lowStockCount,
@@ -107,7 +153,123 @@ exports.getOverview = asyncHandler(async (req, res) => {
     orders,
     products,
     customers,
+    vendors,
+    staff,
+    vendorPayouts,
+    returns,
+    auditLogs,
   });
+});
+
+exports.updateVendorStatus = asyncHandler(async (req, res) => {
+  const { status, commissionRate } = req.body;
+  const user = await User.findById(req.params.id).select('-password');
+  if (!user) throw Object.assign(new Error('Vendor not found'), { statusCode: 404 });
+
+  if (status) user.vendorProfile.status = status;
+  if (commissionRate !== undefined) user.vendorProfile.commissionRate = Number(commissionRate);
+  await user.save();
+
+  await logAudit({
+    req,
+    action: 'VENDOR_UPDATE',
+    entity: 'Vendor',
+    entityId: user._id,
+    summary: `Vendor "${user.vendorProfile.storeName}" set to ${user.vendorProfile.status} (${user.vendorProfile.commissionRate}% fee)`,
+  });
+
+  res.json({ success: true, vendor: user });
+});
+
+exports.moderateProduct = asyncHandler(async (req, res) => {
+  const { approvalStatus } = req.body;
+  const product = await Product.findByIdAndUpdate(
+    req.params.id,
+    { approvalStatus, isActive: approvalStatus === 'approved' },
+    { new: true }
+  );
+  if (!product) throw Object.assign(new Error('Product not found'), { statusCode: 404 });
+
+  await logAudit({
+    req,
+    action: 'PRODUCT_MODERATION',
+    entity: 'Product',
+    entityId: product._id,
+    summary: `Product "${product.name}" marked ${approvalStatus}`,
+  });
+
+  res.json({ success: true, product });
+});
+
+// Quick SKU Stock Adjustment
+exports.adjustInventory = asyncHandler(async (req, res) => {
+  const { productId, variantId, newStock, reason = 'Manual Adjustment' } = req.body;
+  if (Number(newStock) < 0) {
+    throw Object.assign(new Error('Stock cannot be negative'), { statusCode: 400 });
+  }
+
+  const product = await Product.findById(productId);
+  if (!product) throw Object.assign(new Error('Product not found'), { statusCode: 404 });
+
+  const variant = product.variants.id(variantId);
+  if (!variant) throw Object.assign(new Error('Variant not found'), { statusCode: 404 });
+
+  const prevStock = variant.stock;
+  variant.stock = Number(newStock);
+  await product.save();
+
+  await logAudit({
+    req,
+    action: 'STOCK_ADJUST',
+    entity: 'ProductVariant',
+    entityId: variant.sku,
+    summary: `SKU ${variant.sku} (${product.name}) stock ${prevStock} → ${variant.stock} (${reason})`,
+  });
+
+  res.json({ success: true, product });
+});
+
+// Manage Return / Refund Requests
+exports.updateReturnStatus = asyncHandler(async (req, res) => {
+  const { status, refundReference, adminNote } = req.body;
+  const ret = await ReturnRequest.findByIdAndUpdate(
+    req.params.id,
+    { status, refundReference, adminNote },
+    { new: true, runValidators: true }
+  ).populate('user', 'name email');
+
+  if (!ret) throw Object.assign(new Error('Return request not found'), { statusCode: 404 });
+
+  await logAudit({
+    req,
+    action: 'RETURN_UPDATE',
+    entity: 'ReturnRequest',
+    entityId: ret.rmaNumber,
+    summary: `${ret.rmaNumber} (${ret.orderNumber}) moved to ${status}${refundReference ? ` · Ref: ${refundReference}` : ''}`,
+  });
+
+  res.json({ success: true, returnRequest: ret });
+});
+
+// Super Admin: Assign Staff / Admin Role
+exports.updateStaffRole = asyncHandler(async (req, res) => {
+  const { email, role, staffDepartment } = req.body;
+  const target = await User.findOne({ email: email.toLowerCase().trim() }).select('-password');
+  if (!target) throw Object.assign(new Error('No registered user found with that email'), { statusCode: 404 });
+
+  target.role = role;
+  target.staffDepartment = role === 'staff' ? staffDepartment || 'Operations' : '';
+  await target.save();
+
+  await logAudit({
+    req,
+    action: 'STAFF_ROLE_CHANGE',
+    entity: 'User',
+    entityId: target._id,
+    summary: `Assigned ${target.email} role=${role}${target.staffDepartment ? ` (${target.staffDepartment})` : ''}`,
+  });
+
+  res.json({ success: true, user: target });
 });
 
 exports.getSettings = asyncHandler(async (req, res) => {
@@ -124,5 +286,13 @@ exports.updateSettings = asyncHandler(async (req, res) => {
     Object.assign(config, req.body);
     await config.save();
   }
+
+  await logAudit({
+    req,
+    action: 'SETTINGS_UPDATE',
+    entity: 'StoreConfig',
+    summary: `Updated store configuration (COD=${config.codEnabled}, FreeShip=₹${config.freeShippingThreshold})`,
+  });
+
   res.json({ success: true, config });
 });

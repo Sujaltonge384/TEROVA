@@ -17,6 +17,7 @@ import {
   Package,
   Shield,
   AlertCircle,
+  Store,
 } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
 
@@ -299,6 +300,14 @@ export default function Drawers() {
                     className="flex w-full items-center gap-3 rounded-xl border border-black/10 p-3.5 text-sm font-bold hover:bg-neutral-50"
                   >
                     <Package className="h-4 w-4" /> My Orders &amp; Tracking
+                  </Link>
+                  <Link
+                    href="/vendor"
+                    onClick={() => setIsProfileOpen(false)}
+                    className="flex w-full items-center gap-3 rounded-xl border border-black/10 p-3.5 text-sm font-bold hover:bg-neutral-50"
+                  >
+                    <Store className="h-4 w-4 text-[#163C30]" />
+                    {user.role === 'vendor' ? 'Vendor Seller Panel' : 'Sell With Us (Vendor Portal)'}
                   </Link>
 
                   {user.role === 'admin' && (

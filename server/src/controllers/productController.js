@@ -4,11 +4,14 @@ const asyncHandler = require('../utils/asyncHandler');
 
 exports.getProducts = asyncHandler(async (req, res) => {
   const { category, showcase, search } = req.query;
-  const filter = { isActive: true };
-
-  if (category && category !== 'all') filter.category = category;
-  if (showcase === 'true') filter.featuredInShowcase = true;
-  if (search) filter.name = { $regex: search, $options: 'i' };
+  const filter = { isActive: true, approvalStatus: 'approved' };
+   if (category && category !== 'all') filter.category = category;
+   if (req.query.material && req.query.material !== 'all') {
+      filter.material = { $regex: req.query.material, $options: 'i' };
+    }
+   if (req.query.vendor && req.query.vendor !== 'all') {
+      filter.vendorName = req.query.vendor;
+   };
 
   const products = await Product.find(filter).sort({ displayOrder: 1, createdAt: -1 });
   res.json({ success: true, count: products.length, products });

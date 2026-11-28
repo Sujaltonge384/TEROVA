@@ -12,7 +12,12 @@ export interface AuthUser {
   email: string;
   phone?: string;
   addresses?: any[];
-  role: 'customer' | 'admin';
+  vendorProfile?: {
+    storeName: string;
+    status: 'none' | 'pending' | 'approved' | 'suspended';
+    commissionRate: number;
+  };
+  role: 'customer' | 'vendor' | 'admin';
 }
 
 

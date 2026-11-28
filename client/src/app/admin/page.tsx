@@ -23,6 +23,16 @@ import {
   Tag,
   LifeBuoy,
   Upload,
+  Store,
+  CheckCircle2,
+  Boxes,
+  RotateCcw,
+  CreditCard,
+  History,
+  UserCog,
+  Eye,
+  FileText,
+  Globe,
 } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
@@ -30,11 +40,17 @@ import { useStore } from '@/context/StoreContext';
 type Tab =
   | 'overview'
   | 'analytics'
+  | 'vendors'
+  | 'transactions'
   | 'catalog'
+  | 'inventory'
   | 'orders'
-  | 'customers'
+  | 'returns'
   | 'coupons'
   | 'support'
+  | 'customers'
+  | 'staff'
+  | 'audit'
   | 'settings';
 
 const THEME_PRESETS: Record<string, any> = {
@@ -130,12 +146,27 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [vendors, setVendors] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
 
+  const [staffList, setStaffList] = useState<any[]>([]);
+  const [vendorPayouts, setVendorPayouts] = useState<any[]>([]);
+  const [returnsList, setReturnsList] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [staffForm, setStaffForm] = useState({
+    email: '',
+    role: 'staff',
+    staffDepartment: 'Operations',
+  });
+
   const [orderFilter, setOrderFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Review Vendor Application Modal State
+  const [inspectingVendor, setInspectingVendor] = useState<any | null>(null);
+  const [inspectCommission, setInspectCommission] = useState<number>(15);
 
   // Product Add/Edit Modal State
   const [productModalOpen, setProductModalOpen] = useState(false);
@@ -144,7 +175,7 @@ export default function AdminDashboard() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 
-  
+  // New Coupon Form State
   const [newCoupon, setNewCoupon] = useState({
     code: '',
     discountType: 'PERCENT',
@@ -155,7 +186,7 @@ export default function AdminDashboard() {
     usageLimit: 500,
     startsAt: '2026-11-27',
     expiresAt: '2027-12-31',
-  });;
+  });
 
   const loadData = async () => {
     setLoading(true);
@@ -172,6 +203,11 @@ export default function AdminDashboard() {
       setOrders(ov.orders || []);
       setProducts(ov.products || []);
       setCustomers(ov.customers || []);
+      setVendors(ov.vendors || []);
+      setStaffList(ov.staff || []);
+      setVendorPayouts(ov.vendorPayouts || []);
+      setReturnsList(ov.returns || []);
+      setAuditLogs(ov.auditLogs || []);
       setSettings(st.config || {});
       setCoupons(cp.coupons || []);
       setTickets(sp.tickets || []);
@@ -183,12 +219,104 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    if (user?.role === 'admin') {
+    const role = user?.role as string | undefined;
+    if (role === 'admin' || role === 'staff') {
       loadData();
     } else {
       setLoading(false);
     }
   }, [user]);
+
+  // Prevent background page from scrolling when modal is open (removes outer scrollbar)
+  useEffect(() => {
+    if (inspectingVendor || productModalOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [inspectingVendor, productModalOpen]);
+
+  const handleVendorDecision = async (
+    vendorId: string,
+    status: 'approved' | 'suspended' | 'pending',
+    commissionRate?: number
+  ) => {
+    try {
+      await apiFetch(`/admin/vendors/${vendorId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, commissionRate }),
+      });
+      showToast(`Vendor status updated to ${status}`, 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(err.message || 'Could not update vendor', 'error');
+    }
+  };
+
+  const handleModerateProduct = async (
+    productId: string,
+    approvalStatus: 'approved' | 'rejected'
+  ) => {
+    try {
+      await apiFetch(`/admin/products/${productId}/approval`, {
+        method: 'PATCH',
+        body: JSON.stringify({ approvalStatus }),
+      });
+      showToast(`Product ${approvalStatus}!`, approvalStatus === 'approved' ? 'success' : 'info');
+      loadData();
+    } catch (err: any) {
+      showToast(err.message || 'Moderation failed', 'error');
+    }
+  };
+
+  const handleAdjustStock = async (
+    productId: string,
+    variantId: string,
+    newStock: number,
+    reason = 'Admin Quick Restock'
+  ) => {
+    try {
+      await apiFetch('/admin/inventory/adjust', {
+        method: 'PATCH',
+        body: JSON.stringify({ productId, variantId, newStock, reason }),
+      });
+      showToast(`Stock updated to ${newStock}`, 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(err.message || 'Could not adjust stock', 'error');
+    }
+  };
+
+  const handleUpdateReturn = async (id: string, status: string, refundReference?: string) => {
+    try {
+      await apiFetch(`/admin/returns/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, refundReference }),
+      });
+      showToast(`Return marked ${status}`, 'success');
+      loadData();
+    } catch (err: any) {
+      showToast(err.message || 'Could not update return', 'error');
+    }
+  };
+
+  const handleAssignStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/admin/staff', {
+        method: 'PATCH',
+        body: JSON.stringify(staffForm),
+      });
+      showToast(`Updated role for ${staffForm.email}`, 'success');
+      setStaffForm({ email: '', role: 'staff', staffDepartment: 'Operations' });
+      loadData();
+    } catch (err: any) {
+      showToast(err.message || 'Could not update staff role', 'error');
+    }
+  };
 
   const openCreateProduct = () => {
     setEditingId(null);
@@ -362,16 +490,6 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleDeleteCoupon = async (id: string) => {
-    try {
-      await apiFetch(`/coupons/${id}`, { method: 'DELETE' });
-      setCoupons((prev) => prev.filter((c) => c._id !== id));
-      showToast('Coupon deleted.', 'info');
-    } catch (err: any) {
-      showToast(err.message, 'error');
-    }
-  };
-
   const handleToggleCoupon = async (cp: any) => {
     try {
       const res = await apiFetch<{ coupon: any }>(`/coupons/${cp._id}`, {
@@ -380,6 +498,16 @@ export default function AdminDashboard() {
       });
       setCoupons((prev) => prev.map((c) => (c._id === cp._id ? res.coupon : c)));
       showToast(res.coupon.isActive ? `${cp.code} activated!` : `${cp.code} paused.`, 'info');
+    } catch (err: any) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleDeleteCoupon = async (id: string) => {
+    try {
+      await apiFetch(`/coupons/${id}`, { method: 'DELETE' });
+      setCoupons((prev) => prev.filter((c) => c._id !== id));
+      showToast('Coupon deleted.', 'info');
     } catch (err: any) {
       showToast(err.message, 'error');
     }
@@ -427,17 +555,17 @@ export default function AdminDashboard() {
     a.click();
   };
 
-  if (!user || user.role !== 'admin') {
+  const userRole = user?.role as string | undefined;
+  if (!user || (userRole !== 'admin' && userRole !== 'staff')) {
     return (
       <div className="min-h-screen bg-[#F6F4EF] text-[#16171A] flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-3xl bg-white p-8 text-center shadow-lg space-y-5">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#163C30] text-[#D4AF37]">
             <Leaf className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-black">Verdant Hide Admin Console</h1>
+          <h1 className="text-2xl font-black">Super Admin Console</h1>
           <p className="text-sm text-neutral-600">
-            Please sign in with an authorized <strong>Admin</strong> account to manage catalog,
-            inventory, orders, promotions, support, and store configuration.
+            Please sign in with an authorized <strong>Super Admin</strong> or <strong>Staff</strong> account to manage operations.
           </p>
           <button
             onClick={() => setIsProfileOpen(true)}
@@ -462,34 +590,65 @@ export default function AdminDashboard() {
     return matchesStatus && matchesQuery;
   });
 
-  const navItems: { id: Tab; label: string; icon: any }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'catalog', label: 'Catalog', icon: Package },
-    { id: 'orders', label: 'Orders', icon: ShoppingCart },
-    { id: 'coupons', label: 'Promo Codes', icon: Tag },
-    { id: 'support', label: 'Support Queue', icon: LifeBuoy },
-    { id: 'customers', label: 'Customers', icon: Users },
-    { id: 'settings', label: 'Configuration', icon: Settings },
+  const navGroups: { group: string; items: { id: Tab; label: string; icon: any; badge?: number }[] }[] = [
+    {
+      group: 'Overview',
+      items: [
+        { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+      ],
+    },
+    {
+      group: 'Marketplace',
+      items: [
+        { id: 'vendors', label: 'Vendors', icon: Store, badge: stats.pendingVendors || 0 },
+        { id: 'transactions', label: 'Payouts & Txns', icon: CreditCard },
+      ],
+    },
+    {
+      group: 'Catalog & Ops',
+      items: [
+        { id: 'catalog', label: 'All Products', icon: Package, badge: stats.pendingProducts || 0 },
+        { id: 'inventory', label: 'Inventory', icon: Boxes, badge: stats.lowStockCount || 0 },
+        { id: 'orders', label: 'Orders', icon: ShoppingCart },
+        { id: 'returns', label: 'Returns & Refunds', icon: RotateCcw, badge: stats.openReturns || 0 },
+      ],
+    },
+    {
+      group: 'Growth & Care',
+      items: [
+        { id: 'coupons', label: 'Promo Codes', icon: Tag },
+        { id: 'support', label: 'Support Queue', icon: LifeBuoy },
+      ],
+    },
+    {
+      group: 'System',
+      items: [
+        { id: 'customers', label: 'Customers', icon: Users },
+        { id: 'staff', label: 'Staff & Roles', icon: UserCog },
+        { id: 'audit', label: 'Audit Logs', icon: History },
+        { id: 'settings', label: 'Configuration', icon: Settings },
+      ],
+    },
   ];
 
   return (
     <div className="min-h-screen flex bg-[#F5F6F8] text-[#16171A]">
-      {/* SIDEBAR */}
+      {/* GROUPED ENTERPRISE SIDEBAR */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-black/10 flex flex-col justify-between p-5 transition-transform lg:static lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div>
-          <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-col min-h-0 flex-1">
+          <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#163C30] text-[#D4AF37]">
                 <Leaf className="h-4 w-4" />
               </div>
               <div>
                 <p className="text-sm font-black tracking-wide uppercase">Verdant Hide</p>
-                <p className="text-[10px] font-semibold text-neutral-400 uppercase">Admin CMS</p>
+                <p className="text-[10px] font-semibold text-neutral-400 uppercase">Super Admin</p>
               </div>
             </div>
             <button onClick={() => setSidebarOpen(false)} className="lg:hidden">
@@ -497,28 +656,42 @@ export default function AdminDashboard() {
             </button>
           </div>
 
-          <nav className="space-y-1">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  setTab(item.id);
-                  setSidebarOpen(false);
-                }}
-                className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-                  tab === item.id
-                    ? 'bg-[#163C30] text-white shadow-xs'
-                    : 'text-neutral-600 hover:bg-neutral-100'
-                }`}
-              >
-                <item.icon className="h-4 w-4" />
-                <span>{item.label}</span>
-              </button>
+          <nav className="space-y-4 overflow-y-auto pr-1 flex-1">
+            {navGroups.map((grp) => (
+              <div key={grp.group} className="space-y-1">
+                <p className="px-3 text-[10px] font-black uppercase tracking-widest text-neutral-400">
+                  {grp.group}
+                </p>
+                {grp.items.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setTab(item.id);
+                      setSidebarOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                      tab === item.id
+                        ? 'bg-[#163C30] text-white shadow-xs'
+                        : 'text-neutral-600 hover:bg-neutral-100'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.badge && item.badge > 0 ? (
+                      <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-black">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
             ))}
           </nav>
         </div>
 
-        <div className="border-t border-black/10 pt-4 space-y-3">
+        <div className="border-t border-black/10 pt-4 mt-4 space-y-3">
           <div className="rounded-xl bg-[#F5F6F8] p-3">
             <p className="text-xs font-bold">{user.name}</p>
             <p className="text-[11px] text-neutral-500 truncate">{user.email}</p>
@@ -540,7 +713,7 @@ export default function AdminDashboard() {
               <Menu className="h-5 w-5" />
             </button>
             <h1 className="text-lg md:text-2xl font-black">
-              Hello, {user.name.split(' ')[0]}!
+              Super Admin — Hello, {user.name.split(' ')[0]}!
             </h1>
           </div>
 
@@ -548,7 +721,7 @@ export default function AdminDashboard() {
             onClick={openCreateProduct}
             className="inline-flex items-center gap-2 rounded-full bg-[#163C30] px-4 py-2.5 text-xs font-bold text-white hover:opacity-95"
           >
-            <Plus className="h-4 w-4" /> Add Product
+            <Plus className="h-4 w-4" /> Add House Product
           </button>
         </header>
 
@@ -563,42 +736,75 @@ export default function AdminDashboard() {
             <p className="text-sm text-neutral-500">Syncing live MongoDB data...</p>
           ) : (
             <>
-              {/* TAB 1: OVERVIEW */}
+              {/* TAB: OVERVIEW */}
               {tab === 'overview' && (
                 <div className="space-y-8">
+                  {((stats.pendingVendors || 0) > 0 || (stats.pendingProducts || 0) > 0) && (
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-amber-50 border border-amber-300 p-4 text-sm">
+                      <div className="flex items-center gap-3">
+                        <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                        <span className="font-bold text-amber-950">
+                          Action Required: {stats.pendingVendors || 0} vendor application(s) &amp;{' '}
+                          {stats.pendingProducts || 0} product listing(s) awaiting approval.
+                        </span>
+                      </div>
+                      <div className="flex gap-2">
+                        {(stats.pendingVendors || 0) > 0 && (
+                          <button
+                            onClick={() => setTab('vendors')}
+                            className="rounded-full bg-[#163C30] px-4 py-2 text-xs font-bold text-white"
+                          >
+                            Review Vendors →
+                          </button>
+                        )}
+                        {(stats.pendingProducts || 0) > 0 && (
+                          <button
+                            onClick={() => setTab('catalog')}
+                            className="rounded-full bg-amber-600 px-4 py-2 text-xs font-bold text-white"
+                          >
+                            Review Products →
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div className="rounded-2xl bg-white p-6 border border-black/5 shadow-2xs">
                       <div className="flex justify-between items-center text-xs font-bold uppercase text-neutral-400">
-                        <span>Total Revenue</span>
+                        <span>Total Marketplace GMV</span>
                         <IndianRupee className="h-4 w-4 text-[#163C30]" />
                       </div>
                       <p className="mt-3 text-3xl font-black">
                         ₹{(stats.totalRevenue || 0).toLocaleString('en-IN')}
                       </p>
-                      <p className="mt-1 text-xs text-emerald-700 font-semibold">Live verified orders</p>
+                      <p className="mt-1 text-xs text-emerald-700 font-semibold">
+                        Commission: ₹{(stats.totalPlatformCommission || 0).toLocaleString('en-IN')}
+                      </p>
                     </div>
 
                     <div className="rounded-2xl bg-white p-6 border border-black/5 shadow-2xs">
                       <p className="text-xs font-bold uppercase text-neutral-400">Total Orders</p>
                       <p className="mt-3 text-3xl font-black">{stats.totalOrders || 0}</p>
-                      <p className="mt-1 text-xs text-neutral-500">Across all statuses</p>
-                    </div>
-
-                    <div className="rounded-2xl bg-white p-6 border border-black/5 shadow-2xs">
-                      <p className="text-xs font-bold uppercase text-neutral-400">Catalog Health</p>
-                      <p className="mt-3 text-3xl font-black">{stats.activeListings || 0} Live</p>
                       <p className="mt-1 text-xs text-neutral-500">
-                        {stats.draftListings || 0} drafts · {stats.soldOutCount || 0} sold-out SKUs
+                        {stats.openReturns || 0} open return/cancel requests
                       </p>
                     </div>
 
                     <div className="rounded-2xl bg-white p-6 border border-black/5 shadow-2xs">
-                      <div className="flex justify-between items-center text-xs font-bold uppercase text-neutral-400">
-                        <span>Low Stock Alerts</span>
-                        <AlertTriangle className="h-4 w-4 text-amber-500" />
-                      </div>
-                      <p className="mt-3 text-3xl font-black">{stats.lowStockCount || 0}</p>
-                      <p className="mt-1 text-xs text-amber-700 font-semibold">Variants with ≤ 5 units</p>
+                      <p className="text-xs font-bold uppercase text-neutral-400">Partner Vendors</p>
+                      <p className="mt-3 text-3xl font-black">{stats.totalVendors || 0}</p>
+                      <p className="mt-1 text-xs text-amber-700 font-semibold">
+                        {stats.pendingVendors || 0} pending approval
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl bg-white p-6 border border-black/5 shadow-2xs">
+                      <p className="text-xs font-bold uppercase text-neutral-400">Catalog &amp; Stock</p>
+                      <p className="mt-3 text-3xl font-black">{stats.activeListings || 0} Live</p>
+                      <p className="mt-1 text-xs text-neutral-500">
+                        {stats.pendingProducts || 0} pending · {stats.lowStockCount || 0} low stock
+                      </p>
                     </div>
                   </div>
 
@@ -635,25 +841,23 @@ export default function AdminDashboard() {
 
                     <div className="lg:col-span-5 rounded-2xl bg-white p-6 border border-black/5">
                       <div className="flex justify-between items-center mb-4">
-                        <h2 className="text-base font-extrabold">Operations Snapshot</h2>
-                        <button onClick={() => setTab('support')} className="text-xs font-bold text-[#163C30]">
-                          Support →
+                        <h2 className="text-base font-extrabold">Marketplace Snapshot</h2>
+                        <button onClick={() => setTab('audit')} className="text-xs font-bold text-[#163C30]">
+                          Audit Logs →
                         </button>
                       </div>
                       <div className="space-y-3">
                         <div className="flex justify-between rounded-xl bg-[#F8F9FA] p-3.5 text-sm">
-                          <span>Active Listings</span>
-                          <strong>{stats.activeListings || 0}</strong>
+                          <span>Pending Vendor Requests</span>
+                          <strong className="text-amber-700">{stats.pendingVendors || 0}</strong>
                         </div>
                         <div className="flex justify-between rounded-xl bg-[#F8F9FA] p-3.5 text-sm">
-                          <span>Active Promo Codes</span>
-                          <strong>{coupons.filter((c) => c.isActive).length}</strong>
+                          <span>Pending Product Approvals</span>
+                          <strong className="text-amber-700">{stats.pendingProducts || 0}</strong>
                         </div>
                         <div className="flex justify-between rounded-xl bg-[#F8F9FA] p-3.5 text-sm">
-                          <span>Open Support / Grievance Cases</span>
-                          <strong className="text-amber-700">
-                            {tickets.filter((t) => t.status !== 'Resolved').length}
-                          </strong>
+                          <span>Open Returns / Refunds</span>
+                          <strong>{stats.openReturns || 0}</strong>
                         </div>
                         <div className="flex justify-between rounded-xl bg-[#F8F9FA] p-3.5 text-sm">
                           <span>Registered Customers</span>
@@ -665,7 +869,7 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* TAB 2: ANALYTICS */}
+              {/* TAB: ANALYTICS */}
               {tab === 'analytics' && (
                 <div className="space-y-8">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -743,7 +947,7 @@ export default function AdminDashboard() {
                     <div className="rounded-2xl bg-white p-6 border border-black/5 space-y-4">
                       <h2 className="text-base font-extrabold">Sales by Category</h2>
                       {(analytics.categorySales || []).length === 0 ? (
-                        <p className="text-xs text-neutral-500 py-6">Place test orders to populate category sales.</p>
+                        <p className="text-xs text-neutral-500 py-6">Place orders to populate category sales.</p>
                       ) : (
                         analytics.categorySales.map((c: any) => {
                           const pct = stats.totalRevenue ? Math.round((c.revenue / stats.totalRevenue) * 100) : 0;
@@ -785,16 +989,213 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* TAB 3: CATALOG MANAGEMENT */}
+              {/* TAB: VENDORS (CLEAN & NON-DUPLICATED) */}
+              {tab === 'vendors' && (
+                <div className="space-y-6">
+                  <div>
+                    <h2 className="text-xl font-black">Partner Vendors ({vendors.length})</h2>
+                    <p className="text-xs text-neutral-500">
+                      Review vendor applications, inspect submitted KYC &amp; material documents, and approve stores.
+                    </p>
+                  </div>
+
+                  {vendors.length === 0 ? (
+                    <div className="rounded-2xl bg-white p-10 text-center text-sm text-neutral-500 border border-black/10">
+                      No vendor applications yet. Sellers can apply via <code>/vendor</code>.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                      {vendors.map((v) => {
+                        const vp = v.vendorProfile || {};
+                        return (
+                          <div
+                            key={v._id}
+                            className="rounded-2xl bg-white p-6 border border-black/10 space-y-4 hover:border-black/30 transition shadow-2xs"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-3">
+                                {vp.brandLogo ? (
+                                  <img
+                                    src={vp.brandLogo}
+                                    alt={vp.storeName}
+                                    className="h-12 w-12 rounded-xl object-contain bg-[#F6F4EF] p-1 border"
+                                  />
+                                ) : (
+                                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#163C30] text-[#D4AF37] font-black">
+                                    {vp.storeName?.[0] || 'V'}
+                                  </div>
+                                )}
+                                <div>
+                                  <span
+                                    className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                      vp.status === 'approved'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : vp.status === 'suspended'
+                                        ? 'bg-rose-100 text-rose-700'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    {vp.status || 'pending'}
+                                  </span>
+                                  <h3 className="mt-1 text-lg font-black">{vp.storeName || v.name}</h3>
+                                  <p className="text-xs text-neutral-500">
+                                    Owner: {vp.ownerName || v.name} ({v.email})
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="text-right">
+                                <label className="block text-[10px] font-bold uppercase text-neutral-400">
+                                  Fee %
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  defaultValue={vp.commissionRate ?? 15}
+                                  onBlur={(e) =>
+                                    handleVendorDecision(
+                                      v._id,
+                                      vp.status || 'pending',
+                                      Number(e.target.value)
+                                    )
+                                  }
+                                  className="mt-1 w-16 rounded-lg border px-2 py-1 text-xs font-bold text-center"
+                                />
+                              </div>
+                            </div>
+
+                            {vp.description && (
+                              <p className="text-xs text-neutral-600 line-clamp-2 bg-[#F8F9FA] p-3 rounded-xl">
+                                {vp.description}
+                              </p>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-2 text-xs text-neutral-600 bg-neutral-50 p-3 rounded-xl">
+                              <p>
+                                <strong>Type:</strong> {vp.vendorType || 'Plant-Based Brand'}
+                              </p>
+                              <p>
+                                <strong>Location:</strong> {[vp.city, vp.state].filter(Boolean).join(', ') || 'India'}
+                              </p>
+                              <p>
+                                <strong>Materials:</strong>{' '}
+                                {(vp.materialTypes || []).slice(0, 2).join(', ') || 'Plant Bio-Leather'}
+                              </p>
+                              <p>
+                                <strong>PAN:</strong> {vp.panNumber || '—'}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-2 border-t border-black/5">
+                              {/* Open Full Application Review Modal */}
+                              <button
+                                onClick={() => {
+                                  setInspectingVendor(v);
+                                  setInspectCommission(vp.commissionRate ?? 15);
+                                }}
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#163C30] py-2.5 text-xs font-bold text-white hover:bg-[#1f4e3f] transition"
+                              >
+                                <Eye className="h-4 w-4" /> Review Full Application
+                              </button>
+
+                              {vp.status !== 'approved' && (
+                                <button
+                                  onClick={() => handleVendorDecision(v._id, 'approved')}
+                                  className="rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
+                                >
+                                  Approve
+                                </button>
+                              )}
+
+                              {vp.status !== 'suspended' && (
+                                <button
+                                  onClick={() => handleVendorDecision(v._id, 'suspended')}
+                                  className="rounded-full border border-rose-300 px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                                >
+                                  Suspend
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB: TRANSACTIONS & VENDOR PAYOUTS */}
+              {tab === 'transactions' && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="rounded-2xl bg-white p-6 border border-black/5">
+                      <p className="text-xs font-bold uppercase text-neutral-400">Gross Marketplace Sales</p>
+                      <p className="mt-2 text-3xl font-black">
+                        ₹{(stats.totalRevenue || 0).toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white p-6 border border-black/5">
+                      <p className="text-xs font-bold uppercase text-neutral-400">Platform Commission Earned</p>
+                      <p className="mt-2 text-3xl font-black text-emerald-700">
+                        ₹{(stats.totalPlatformCommission || 0).toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white p-6 border border-black/5">
+                      <p className="text-xs font-bold uppercase text-neutral-400">Online Paid (UPI + Card)</p>
+                      <p className="mt-2 text-3xl font-black">
+                        ₹
+                        {(
+                          (analytics.paymentSplit?.UPI || 0) + (analytics.paymentSplit?.CARD || 0)
+                        ).toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-4">
+                    <h2 className="text-lg font-black">Vendor Payouts Ledger</h2>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b text-xs uppercase text-neutral-500">
+                          <tr>
+                            <th className="py-3">Seller / Brand</th>
+                            <th>Units Sold</th>
+                            <th>Gross Sales</th>
+                            <th>Fee %</th>
+                            <th>Platform Fee</th>
+                            <th>Net Payable to Vendor</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {vendorPayouts.map((vp) => (
+                            <tr key={vp.vendorId} className="border-b last:border-0">
+                              <td className="py-3 font-bold">{vp.storeName}</td>
+                              <td>{vp.unitsSold}</td>
+                              <td>₹{vp.grossSales.toLocaleString('en-IN')}</td>
+                              <td>{vp.commissionRate}%</td>
+                              <td className="text-emerald-700 font-semibold">
+                                ₹{vp.platformCommission.toLocaleString('en-IN')}
+                              </td>
+                              <td className="font-black">₹{vp.netPayable.toLocaleString('en-IN')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: CATALOG */}
               {tab === 'catalog' && (
                 <div className="space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h2 className="text-xl font-black">Product Catalog ({products.length})</h2>
+                    <h2 className="text-xl font-black">All Marketplace Products ({products.length})</h2>
                     <button
                       onClick={openCreateProduct}
                       className="inline-flex items-center gap-2 rounded-full bg-[#163C30] px-5 py-2.5 text-xs font-bold text-white"
                     >
-                      <Plus className="h-4 w-4" /> New Product
+                      <Plus className="h-4 w-4" /> New House Product
                     </button>
                   </div>
 
@@ -811,18 +1212,26 @@ export default function AdminDashboard() {
                             className="h-20 w-20 rounded-xl bg-[#F6F4EF] object-contain p-2 shrink-0"
                           />
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                                  p.isActive
+                                  p.approvalStatus === 'pending'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : p.approvalStatus === 'rejected'
+                                    ? 'bg-rose-100 text-rose-700'
+                                    : p.isActive
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-neutral-200 text-neutral-600'
                                 }`}
                               >
-                                {p.isActive ? 'Published' : 'Draft'}
+                                {p.approvalStatus === 'approved'
+                                  ? p.isActive
+                                    ? 'Live'
+                                    : 'Draft'
+                                  : p.approvalStatus || 'Live'}
                               </span>
-                              <span className="text-[11px] text-neutral-400 uppercase font-bold">
-                                {p.categoryLabel}
+                              <span className="text-[11px] text-neutral-500 font-bold">
+                                Seller: {p.vendorName || 'Verdant Hide House'}
                               </span>
                             </div>
                             <h3 className="mt-1 text-base font-extrabold truncate">{p.name}</h3>
@@ -845,6 +1254,23 @@ export default function AdminDashboard() {
                             </span>
                           ))}
                         </div>
+
+                        {p.approvalStatus === 'pending' && (
+                          <div className="flex gap-2 pt-1">
+                            <button
+                              onClick={() => handleModerateProduct(p._id, 'approved')}
+                              className="flex-1 rounded-full bg-emerald-700 py-2 text-xs font-bold text-white"
+                            >
+                              Approve &amp; Publish
+                            </button>
+                            <button
+                              onClick={() => handleModerateProduct(p._id, 'rejected')}
+                              className="flex-1 rounded-full border border-rose-300 py-2 text-xs font-bold text-rose-700"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
 
                         <div className="flex items-center justify-between border-t border-black/5 pt-3 text-xs font-bold">
                           <button
@@ -874,7 +1300,76 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* TAB 4: ORDERS & FULFILMENT */}
+              {/* TAB: INVENTORY QUICK RESTOCK */}
+              {tab === 'inventory' && (
+                <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-4">
+                  <h2 className="text-xl font-black">SKU Inventory &amp; Stock Control</h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b text-xs uppercase text-neutral-500">
+                        <tr>
+                          <th className="py-3">SKU</th>
+                          <th>Product &amp; Colour</th>
+                          <th>Seller</th>
+                          <th>Current Stock</th>
+                          <th>Set Stock</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {products.flatMap((p) =>
+                          (p.variants || []).map((v: any) => (
+                            <tr key={v._id} className="border-b last:border-0">
+                              <td className="py-3 font-mono text-xs font-bold">{v.sku}</td>
+                              <td>
+                                <p className="font-bold">{p.name}</p>
+                                <p className="text-xs text-neutral-500">{v.colorName}</p>
+                              </td>
+                              <td className="text-xs">{p.vendorName || 'Verdant Hide House'}</td>
+                              <td>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                    v.stock === 0
+                                      ? 'bg-rose-100 text-rose-700'
+                                      : v.stock <= 5
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                  }`}
+                                >
+                                  {v.stock === 0 ? 'Sold Out' : `${v.stock} units`}
+                                </span>
+                              </td>
+                              <td>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    defaultValue={v.stock}
+                                    onBlur={(e) => {
+                                      const val = Number(e.target.value);
+                                      if (val !== v.stock) handleAdjustStock(p._id, v._id, val);
+                                    }}
+                                    className="w-20 rounded-lg border px-2 py-1 text-xs font-bold"
+                                  />
+                                  <button
+                                    onClick={() =>
+                                      handleAdjustStock(p._id, v._id, v.stock + 10, 'Quick +10 Restock')
+                                    }
+                                    className="rounded-lg bg-neutral-100 px-2.5 py-1 text-xs font-bold hover:bg-neutral-200"
+                                  >
+                                    +10
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: ORDERS */}
               {tab === 'orders' && (
                 <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-4">
@@ -913,7 +1408,7 @@ export default function AdminDashboard() {
                         <tr>
                           <th className="py-3">Order #</th>
                           <th>Customer &amp; City</th>
-                          <th>Items</th>
+                          <th>Items &amp; Sellers</th>
                           <th>Total</th>
                           <th>Tracking #</th>
                           <th>Status</th>
@@ -932,7 +1427,10 @@ export default function AdminDashboard() {
                             <td className="text-xs">
                               {order.items?.map((i: any, idx: number) => (
                                 <div key={idx}>
-                                  {i.name} ({i.colorName}) × {i.quantity}
+                                  {i.name} × {i.quantity}{' '}
+                                  <span className="text-neutral-400">
+                                    ({i.vendorName || 'House'})
+                                  </span>
                                 </div>
                               ))}
                             </td>
@@ -975,231 +1473,249 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* TAB 5: PROMO CODES / COUPONS */}
-{tab === 'coupons' && (
-  <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-    {/* Left: Full Business Rule Builder */}
-    <form
-      onSubmit={handleCreateCoupon}
-      className="lg:col-span-5 rounded-2xl bg-white p-6 border border-black/10 space-y-4 h-fit"
-    >
-      <div>
-        <h2 className="text-lg font-black">Create Promo Code</h2>
-        <p className="text-xs text-neutral-500">
-          Set discount %, minimum purchase requirement, validity dates &amp; usage cap.
-        </p>
-      </div>
-
-      <div>
-        <label className="text-[11px] font-bold uppercase text-neutral-500">
-          Coupon Code
-        </label>
-        <input
-          id="cp-code"
-          name="code"
-          required
-          value={newCoupon.code}
-          onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
-          placeholder="e.g. FESTIVE15"
-          className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm uppercase font-mono font-bold"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="text-[11px] font-bold uppercase text-neutral-500">
-            Discount Type
-          </label>
-          <select
-            value={newCoupon.discountType}
-            onChange={(e) => setNewCoupon({ ...newCoupon, discountType: e.target.value })}
-            className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
-          >
-            <option value="PERCENT">Percentage (%)</option>
-            <option value="FLAT">Flat Amount (₹)</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-[11px] font-bold uppercase text-neutral-500">
-            {newCoupon.discountType === 'PERCENT' ? 'Discount (%)' : 'Discount (₹)'}
-          </label>
-          <input
-            type="number"
-            min={1}
-            max={newCoupon.discountType === 'PERCENT' ? 90 : undefined}
-            required
-            value={newCoupon.value}
-            onChange={(e) => setNewCoupon({ ...newCoupon, value: Number(e.target.value) })}
-            className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="text-[11px] font-bold uppercase text-neutral-500">
-            Min Purchase (₹)
-          </label>
-          <input
-            type="number"
-            min={0}
-            value={newCoupon.minOrderAmount}
-            onChange={(e) => setNewCoupon({ ...newCoupon, minOrderAmount: Number(e.target.value) })}
-            className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="text-[11px] font-bold uppercase text-neutral-500">
-            Max Discount Cap (₹)
-          </label>
-          <input
-            type="number"
-            min={0}
-            value={newCoupon.maxDiscount}
-            onChange={(e) => setNewCoupon({ ...newCoupon, maxDiscount: Number(e.target.value) })}
-            placeholder="0 = no cap"
-            className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="text-[11px] font-bold uppercase text-neutral-500">
-            Valid On Category
-          </label>
-          <select
-            value={newCoupon.applicableCategory}
-            onChange={(e) => setNewCoupon({ ...newCoupon, applicableCategory: e.target.value })}
-            className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
-          >
-            <option value="all">All Products</option>
-            <option value="backpacks">Backpacks Only</option>
-            <option value="travel-bags">Travel Bags Only</option>
-            <option value="handbags">Handbags &amp; Satchels</option>
-            <option value="wallets">Wallets Only</option>
-            <option value="accessories">Accessories Only</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-[11px] font-bold uppercase text-neutral-500">
-            Total Usage Limit
-          </label>
-          <input
-            type="number"
-            min={1}
-            required
-            value={newCoupon.usageLimit}
-            onChange={(e) => setNewCoupon({ ...newCoupon, usageLimit: Number(e.target.value) })}
-            className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="text-[11px] font-bold uppercase text-neutral-500">
-            Valid From
-          </label>
-          <input
-            type="date"
-            required
-            value={newCoupon.startsAt}
-            onChange={(e) => setNewCoupon({ ...newCoupon, startsAt: e.target.value })}
-            className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="text-[11px] font-bold uppercase text-neutral-500">
-            Valid Until (Expiry)
-          </label>
-          <input
-            type="date"
-            required
-            value={newCoupon.expiresAt}
-            onChange={(e) => setNewCoupon({ ...newCoupon, expiresAt: e.target.value })}
-            className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
-          />
-        </div>
-      </div>
-
-      {/* Live Plain-English Rule Preview */}
-      <div className="rounded-xl bg-[#F6F4EF] p-3 text-xs text-neutral-700">
-        <strong>Rule Preview:</strong>{' '}
-        {newCoupon.discountType === 'PERCENT'
-          ? `${newCoupon.value}% off`
-          : `₹${newCoupon.value} off`}
-        {newCoupon.maxDiscount > 0 ? ` (up to ₹${newCoupon.maxDiscount})` : ''}{' '}
-        on orders ≥ ₹{newCoupon.minOrderAmount} ({newCoupon.applicableCategory}), max{' '}
-        {newCoupon.usageLimit} uses, valid {newCoupon.startsAt} → {newCoupon.expiresAt}.
-      </div>
-
-      <button
-        type="submit"
-        className="w-full rounded-full bg-[#163C30] py-3.5 text-xs font-bold uppercase tracking-widest text-white"
-      >
-        Publish Promo Code
-      </button>
-    </form>
-
-    {/* Right: Manage Existing Coupons */}
-    <div className="lg:col-span-7 rounded-2xl bg-white p-6 border border-black/10 space-y-4">
-      <h2 className="text-lg font-black">All Coupons ({coupons.length})</h2>
-      {coupons.length === 0 ? (
-        <p className="text-sm text-neutral-500">No coupons created yet.</p>
-      ) : (
-        <div className="space-y-3">
-          {coupons.map((cp) => (
-            <div
-              key={cp._id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-black text-base text-[#163C30]">{cp.code}</span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                      cp.isActive
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-neutral-200 text-neutral-600'
-                    }`}
-                  >
-                    {cp.isActive ? 'Active' : 'Paused'}
-                  </span>
+              {/* TAB: RETURNS & REFUNDS */}
+              {tab === 'returns' && (
+                <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-4">
+                  <h2 className="text-xl font-black">
+                    Returns, Cancellations &amp; Refunds ({returnsList.length})
+                  </h2>
+                  {returnsList.length === 0 ? (
+                    <p className="text-sm text-neutral-500 py-8 text-center">
+                      No return or cancellation requests yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {returnsList.map((r) => (
+                        <div key={r._id} className="rounded-2xl border p-4 space-y-2 text-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <span className="font-mono font-black">{r.rmaNumber}</span>
+                              <span className="ml-2 text-xs text-neutral-500">
+                                Order {r.orderNumber} · {r.type} · ₹
+                                {(r.refundAmount || 0).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <input
+                                defaultValue={r.refundReference || ''}
+                                onBlur={(e) => handleUpdateReturn(r._id, r.status, e.target.value)}
+                                placeholder="Refund Ref ID"
+                                className="rounded-lg border px-2.5 py-1 text-xs w-32"
+                              />
+                              <select
+                                value={r.status}
+                                onChange={(e) =>
+                                  handleUpdateReturn(r._id, e.target.value, r.refundReference)
+                                }
+                                className="rounded-lg border px-2.5 py-1 text-xs font-bold"
+                              >
+                                {[
+                                  'Requested',
+                                  'Approved',
+                                  'Picked Up',
+                                  'Inspected',
+                                  'Refunded',
+                                  'Rejected',
+                                ].map((st) => (
+                                  <option key={st} value={st}>{st}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                          <p className="text-xs text-neutral-500">
+                            Customer: {r.user?.name} ({r.user?.email})
+                          </p>
+                          <p className="text-xs bg-[#F8F9FA] p-2.5 rounded-xl">{r.reason}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <p className="text-xs text-neutral-600">
-                  {cp.discountType === 'PERCENT' ? `${cp.value}% off` : `₹${cp.value} off`}
-                  {cp.maxDiscount > 0 ? ` (max ₹${cp.maxDiscount})` : ''} · Min Purchase ₹
-                  {cp.minOrderAmount} · Category: <strong>{cp.applicableCategory || 'all'}</strong>
-                </p>
-                <p className="text-[11px] text-neutral-400">
-                  Used {cp.usedCount} / {cp.usageLimit} · Expires:{' '}
-                  {String(cp.expiresAt).slice(0, 10)}
-                </p>
-              </div>
+              )}
 
-              <div className="flex items-center gap-3 text-xs font-bold">
-                <button
-                  onClick={() => handleToggleCoupon(cp)}
-                  className="rounded-full border px-3 py-1.5 hover:bg-neutral-50"
-                >
-                  {cp.isActive ? 'Pause' : 'Activate'}
-                </button>
-                <button
-                  onClick={() => handleDeleteCoupon(cp._id)}
-                  className="text-rose-600 hover:underline"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  </div>
-)}
-              {/* TAB 6: SUPPORT & GRIEVANCE TICKETS */}
+              {/* TAB: PROMO CODES / COUPONS */}
+              {tab === 'coupons' && (
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                  <form
+                    onSubmit={handleCreateCoupon}
+                    className="lg:col-span-5 rounded-2xl bg-white p-6 border border-black/10 space-y-4 h-fit"
+                  >
+                    <div>
+                      <h2 className="text-lg font-black">Create Promo Code</h2>
+                      <p className="text-xs text-neutral-500">
+                        Set discount %, min purchase, validity dates &amp; usage cap.
+                      </p>
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold uppercase text-neutral-500">Coupon Code</label>
+                      <input
+                        id="cp-code"
+                        name="code"
+                        required
+                        value={newCoupon.code}
+                        onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
+                        placeholder="e.g. FESTIVE15"
+                        className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm uppercase font-mono font-bold"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-bold uppercase text-neutral-500">Discount Type</label>
+                        <select
+                          value={newCoupon.discountType}
+                          onChange={(e) => setNewCoupon({ ...newCoupon, discountType: e.target.value })}
+                          className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
+                        >
+                          <option value="PERCENT">Percentage (%)</option>
+                          <option value="FLAT">Flat Amount (₹)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold uppercase text-neutral-500">
+                          {newCoupon.discountType === 'PERCENT' ? 'Discount (%)' : 'Discount (₹)'}
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          required
+                          value={newCoupon.value}
+                          onChange={(e) => setNewCoupon({ ...newCoupon, value: Number(e.target.value) })}
+                          className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-bold uppercase text-neutral-500">Min Purchase (₹)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={newCoupon.minOrderAmount}
+                          onChange={(e) => setNewCoupon({ ...newCoupon, minOrderAmount: Number(e.target.value) })}
+                          className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold uppercase text-neutral-500">Max Cap (₹)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={newCoupon.maxDiscount}
+                          onChange={(e) => setNewCoupon({ ...newCoupon, maxDiscount: Number(e.target.value) })}
+                          className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-bold uppercase text-neutral-500">Category</label>
+                        <select
+                          value={newCoupon.applicableCategory}
+                          onChange={(e) => setNewCoupon({ ...newCoupon, applicableCategory: e.target.value })}
+                          className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
+                        >
+                          <option value="all">All Products</option>
+                          <option value="backpacks">Backpacks Only</option>
+                          <option value="travel-bags">Travel Bags Only</option>
+                          <option value="handbags">Handbags &amp; Satchels</option>
+                          <option value="wallets">Wallets Only</option>
+                          <option value="accessories">Accessories Only</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold uppercase text-neutral-500">Usage Limit</label>
+                        <input
+                          type="number"
+                          min={1}
+                          required
+                          value={newCoupon.usageLimit}
+                          onChange={(e) => setNewCoupon({ ...newCoupon, usageLimit: Number(e.target.value) })}
+                          className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-bold uppercase text-neutral-500">Valid From</label>
+                        <input
+                          type="date"
+                          required
+                          value={newCoupon.startsAt}
+                          onChange={(e) => setNewCoupon({ ...newCoupon, startsAt: e.target.value })}
+                          className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold uppercase text-neutral-500">Valid Until</label>
+                        <input
+                          type="date"
+                          required
+                          value={newCoupon.expiresAt}
+                          onChange={(e) => setNewCoupon({ ...newCoupon, expiresAt: e.target.value })}
+                          className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full rounded-full bg-[#163C30] py-3.5 text-xs font-bold uppercase tracking-widest text-white"
+                    >
+                      Publish Promo Code
+                    </button>
+                  </form>
+
+                  <div className="lg:col-span-7 rounded-2xl bg-white p-6 border border-black/10 space-y-4">
+                    <h2 className="text-lg font-black">All Coupons ({coupons.length})</h2>
+                    {coupons.length === 0 ? (
+                      <p className="text-sm text-neutral-500">No coupons created yet.</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {coupons.map((cp) => (
+                          <div
+                            key={cp._id}
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
+                          >
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-black text-[#163C30]">{cp.code}</span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    cp.isActive
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-neutral-200 text-neutral-600'
+                                  }`}
+                                >
+                                  {cp.isActive ? 'Active' : 'Paused'}
+                                </span>
+                              </div>
+                              <p className="text-xs text-neutral-600 mt-1">
+                                {cp.discountType === 'PERCENT' ? `${cp.value}% off` : `₹${cp.value} off`} · Min ₹
+                                {cp.minOrderAmount} · Used {cp.usedCount}/{cp.usageLimit}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-3 text-xs font-bold">
+                              <button
+                                onClick={() => handleToggleCoupon(cp)}
+                                className="rounded-full border px-3 py-1 hover:bg-neutral-50"
+                              >
+                                {cp.isActive ? 'Pause' : 'Activate'}
+                              </button>
+                              <button
+                                onClick={() => handleDeleteCoupon(cp._id)}
+                                className="text-rose-600 hover:underline"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: SUPPORT QUEUE */}
               {tab === 'support' && (
                 <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-4">
                   <h2 className="text-xl font-black">Support &amp; Grievance Queue ({tickets.length})</h2>
@@ -1217,9 +1733,6 @@ export default function AdminDashboard() {
                               <span className="ml-2 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-bold">
                                 {t.topic}
                               </span>
-                              {t.orderNumber && (
-                                <span className="ml-2 text-xs text-neutral-500">Order: {t.orderNumber}</span>
-                              )}
                             </div>
                             <select
                               value={t.status}
@@ -1242,7 +1755,7 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* TAB 7: CUSTOMERS */}
+              {/* TAB: CUSTOMERS */}
               {tab === 'customers' && (
                 <div className="rounded-2xl bg-white p-6 border border-black/10">
                   <h2 className="mb-4 text-xl font-black">Registered Customers ({customers.length})</h2>
@@ -1269,7 +1782,111 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* TAB 8: CONFIGURATION & PAYMENT SETTINGS */}
+              {/* TAB: STAFF & ROLES */}
+              {tab === 'staff' && (
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                  <form
+                    onSubmit={handleAssignStaff}
+                    className="lg:col-span-5 rounded-2xl bg-white p-6 border border-black/10 space-y-4 h-fit"
+                  >
+                    <h2 className="text-lg font-black">Assign Staff Role</h2>
+                    <p className="text-xs text-neutral-500">
+                      Promote a registered teammate email to Staff or Super Admin.
+                    </p>
+                    <input
+                      required
+                      type="email"
+                      value={staffForm.email}
+                      onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
+                      placeholder="Teammate Email"
+                      className="w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <select
+                        value={staffForm.role}
+                        onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
+                        className="rounded-xl border px-3 py-2.5 text-sm"
+                      >
+                        <option value="staff">Staff</option>
+                        <option value="admin">Super Admin</option>
+                        <option value="customer">Demote to Customer</option>
+                      </select>
+                      <select
+                        value={staffForm.staffDepartment}
+                        onChange={(e) => setStaffForm({ ...staffForm, staffDepartment: e.target.value })}
+                        className="rounded-xl border px-3 py-2.5 text-sm"
+                      >
+                        {['Operations', 'Catalogue', 'Support', 'Finance'].map((d) => (
+                          <option key={d} value={d}>{d}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full rounded-full bg-[#163C30] py-3 text-xs font-bold uppercase text-white"
+                    >
+                      Update Staff Access
+                    </button>
+                  </form>
+
+                  <div className="lg:col-span-7 rounded-2xl bg-white p-6 border border-black/10 space-y-3">
+                    <h2 className="text-lg font-black">Admin &amp; Staff Accounts ({staffList.length})</h2>
+                    {staffList.map((st) => (
+                      <div
+                        key={st._id}
+                        className="flex items-center justify-between rounded-xl border p-3.5 text-sm"
+                      >
+                        <div>
+                          <p className="font-bold">{st.name}</p>
+                          <p className="text-xs text-neutral-500">{st.email}</p>
+                        </div>
+                        <span className="rounded-full bg-[#E6EBE0] px-3 py-1 text-xs font-bold text-[#163C30] uppercase">
+                          {st.role} {st.staffDepartment ? `· ${st.staffDepartment}` : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: AUDIT LOGS */}
+              {tab === 'audit' && (
+                <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-4">
+                  <h2 className="text-xl font-black">Admin Activity Audit Trail ({auditLogs.length})</h2>
+                  {auditLogs.length === 0 ? (
+                    <p className="text-sm text-neutral-500 py-8 text-center">
+                      No audit events logged yet. Sensitive admin changes will appear here automatically.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b uppercase text-neutral-500">
+                          <tr>
+                            <th className="py-3">Actor</th>
+                            <th>Action</th>
+                            <th>Entity</th>
+                            <th>Summary</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {auditLogs.map((log) => (
+                            <tr key={log._id} className="border-b last:border-0">
+                              <td className="py-3 font-bold">
+                                {log.actorName} ({log.actorRole})
+                              </td>
+                              <td className="font-mono text-[#163C30]">{log.action}</td>
+                              <td>{log.entity}</td>
+                              <td className="text-neutral-700">{log.summary}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB: CONFIGURATION */}
               {tab === 'settings' && settings && (
                 <form
                   onSubmit={saveSettings}
@@ -1281,7 +1898,6 @@ export default function AdminDashboard() {
                       Manage shipping rules, payment methods, and compliance contacts without editing code.
                     </p>
                   </div>
-
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label className="text-xs font-bold uppercase text-neutral-500">Brand Name</label>
@@ -1319,7 +1935,6 @@ export default function AdminDashboard() {
                       />
                     </div>
                   </div>
-
                   <div className="space-y-3 border-t pt-4">
                     <h3 className="text-sm font-extrabold">Payment Modules</h3>
                     <label className="flex items-center justify-between rounded-xl border p-4 cursor-pointer">
@@ -1347,7 +1962,6 @@ export default function AdminDashboard() {
                       />
                     </label>
                   </div>
-
                   <button
                     type="submit"
                     className="rounded-full bg-[#163C30] px-8 py-3.5 text-xs font-bold uppercase tracking-widest text-white"
@@ -1361,7 +1975,7 @@ export default function AdminDashboard() {
         </main>
       </div>
 
-      {/* ADD / EDIT PRODUCT MODAL (With Cloudinary Upload & Component Breakdown) */}
+      {/* ADD / EDIT PRODUCT MODAL */}
       {productModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 overflow-y-auto">
           <div className="my-8 w-full max-w-2xl rounded-3xl bg-white p-6 md:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -1444,7 +2058,6 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              {/* Component-Level Material Transparency (Anti-Greenwashing) */}
               <div className="space-y-2 border-t pt-4">
                 <h3 className="font-extrabold text-xs uppercase tracking-wider text-neutral-500">
                   Component Material Breakdown
@@ -1497,7 +2110,6 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              {/* Variants Builder + Cloudinary Upload */}
               <div className="space-y-3 border-t pt-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold">Colour Variants ({form.variants.length})</h3>
@@ -1634,6 +2246,358 @@ export default function AdminDashboard() {
                 {savingProduct ? 'Saving to MongoDB...' : editingId ? 'Update Product' : 'Publish Product'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* SUPER ADMIN: FULL VENDOR APPLICATION REVIEW MODAL */}
+      {/* ============================================================== */}
+      {inspectingVendor && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-hidden">
+          <div className="w-full max-w-4xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto no-scrollbar space-y-6">
+            {/* Modal Header */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+              <div className="flex items-center gap-4">
+                {inspectingVendor.vendorProfile?.brandLogo ? (
+                  <img
+                    src={inspectingVendor.vendorProfile.brandLogo}
+                    alt={inspectingVendor.vendorProfile.storeName}
+                    className="h-16 w-16 rounded-2xl object-contain bg-[#F6F4EF] p-2 border"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#163C30] text-[#D4AF37] text-2xl font-black">
+                    {inspectingVendor.vendorProfile?.storeName?.[0] || 'V'}
+                  </div>
+                )}
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-3 py-0.5 text-xs font-bold uppercase ${
+                        inspectingVendor.vendorProfile?.status === 'approved'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : inspectingVendor.vendorProfile?.status === 'suspended'
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {inspectingVendor.vendorProfile?.status || 'pending'}
+                    </span>
+                    <span className="text-xs text-neutral-400">
+                      Applied: {new Date(inspectingVendor.createdAt).toLocaleDateString('en-IN')}
+                    </span>
+                  </div>
+                  <h2 className="text-2xl font-black mt-1">
+                    {inspectingVendor.vendorProfile?.storeName || inspectingVendor.name}
+                  </h2>
+                  <p className="text-xs text-neutral-500">
+                    Legal: {inspectingVendor.vendorProfile?.businessName || inspectingVendor.vendorProfile?.storeName || inspectingVendor.name} · {inspectingVendor.vendorProfile?.registrationType || 'Sole Proprietorship'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setInspectingVendor(null)}
+                className="p-2 rounded-full hover:bg-neutral-100 transition"
+              >
+                <X className="h-6 w-6" />
+              </button>
+            </div>
+
+            {/* Application Details Body (3 Sections) */}
+            <div className="space-y-6 text-sm">
+              {/* SECTION 1: BUSINESS & CONTACT INFO */}
+              <section className="rounded-2xl border border-black/10 p-5 space-y-4">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#163C30] border-b pb-2">
+                  Section 1: Business &amp; Contact Information
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  <div>
+                    <span className="text-xs text-neutral-400 block">Vendor Type</span>
+                    <strong className="text-neutral-800">
+                      {inspectingVendor.vendorProfile?.vendorType || 'Plant-Based Leather Brand'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-neutral-400 block">Owner / Contact Person</span>
+                    <strong className="text-neutral-800">
+                      {inspectingVendor.vendorProfile?.ownerName || inspectingVendor.name}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-neutral-400 block">Business Email</span>
+                    <strong className="text-neutral-800">
+                      {inspectingVendor.vendorProfile?.businessEmail || inspectingVendor.email}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-neutral-400 block">Mobile Number</span>
+                    <strong className="text-neutral-800">
+                      {inspectingVendor.vendorProfile?.contactPhone || inspectingVendor.phone || '—'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-neutral-400 block">City &amp; State</span>
+                    <strong className="text-neutral-800">
+                      {[inspectingVendor.vendorProfile?.city, inspectingVendor.vendorProfile?.state].filter(Boolean).join(', ') || 'India'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-neutral-400 block">PIN Code &amp; Country</span>
+                    <strong className="text-neutral-800">
+                      {inspectingVendor.vendorProfile?.pincode ? `${inspectingVendor.vendorProfile.pincode} (${inspectingVendor.vendorProfile?.country || 'India'})` : 'India'}
+                    </strong>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-xs text-neutral-400 block">Registered Address</span>
+                  <p className="bg-[#F8F9FA] p-3 rounded-xl text-xs mt-1">
+                    {inspectingVendor.vendorProfile?.businessAddress || 'Address on file'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-4 pt-1">
+                  {inspectingVendor.vendorProfile?.websiteUrl && (
+                    <a
+                      href={inspectingVendor.vendorProfile.websiteUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#163C30] hover:underline"
+                    >
+                      <Globe className="h-4 w-4" /> Visit Website ↗
+                    </a>
+                  )}
+                  {inspectingVendor.vendorProfile?.instagramUrl && (
+                    <a
+                      href={inspectingVendor.vendorProfile.instagramUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-700 hover:underline"
+                    >
+                      <Instagram className="h-4 w-4" /> View Social Media ↗
+                    </a>
+                  )}
+                </div>
+              </section>
+
+              {/* SECTION 2: BRAND & MATERIAL DISCLOSURE */}
+              <section className="rounded-2xl border border-black/10 p-5 space-y-4">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#163C30] border-b pb-2">
+                  Section 2: Brand Profile &amp; Plant-Based Material Disclosure
+                </h3>
+
+                <div>
+                  <span className="text-xs text-neutral-400 block">Brand Description &amp; Craft Story</span>
+                  <p className="mt-1 bg-[#F8F9FA] p-3 rounded-xl text-xs text-neutral-700">
+                    {inspectingVendor.vendorProfile?.description || 'Registered plant-based leather brand partner.'}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <span className="text-xs text-neutral-400 block mb-1">Categories Sold</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(inspectingVendor.vendorProfile?.categories || []).length > 0 ? (
+                        inspectingVendor.vendorProfile.categories.map((c: string) => (
+                          <span key={c} className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-bold">
+                            {c}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-xs text-neutral-500 font-semibold">Handbags, Wallets, Accessories</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-xs text-neutral-400 block">Manufacturing Type</span>
+                    <strong className="text-neutral-800">
+                      {inspectingVendor.vendorProfile?.manufacturingType || 'In-house Manufacturing'}
+                    </strong>
+                    <span className="text-xs text-neutral-400 block mt-2">Material Supplier / Mill</span>
+                    <strong className="text-neutral-800">
+                      {inspectingVendor.vendorProfile?.materialSupplier || 'Verified Eco Supplier'}
+                    </strong>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-xs text-neutral-400 block mb-1">Plant-Based / Bio-Leather Types Used</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(inspectingVendor.vendorProfile?.materialTypes || []).length > 0 ? (
+                      inspectingVendor.vendorProfile.materialTypes.map((m: string) => (
+                        <span key={m} className="rounded-full bg-[#E6EBE0] text-[#3F4D32] px-3 py-1 text-xs font-bold">
+                          {m}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="rounded-full bg-[#E6EBE0] text-[#3F4D32] px-3 py-1 text-xs font-bold">
+                        Plant-Based Leather Composite
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-xs text-neutral-400 block">
+                    Actual Material Composition Disclosure (Backing, Resin &amp; Coatings)
+                  </span>
+                  <p className="mt-1 bg-amber-50/70 border border-amber-200/60 p-3 rounded-xl text-xs text-neutral-800 font-medium">
+                    {inspectingVendor.vendorProfile?.materialComposition ||
+                      'Bio-based alternative leather composite with protective coating and organic textile backing.'}
+                  </p>
+                </div>
+
+                {inspectingVendor.vendorProfile?.materialCertUrl && (
+                  <div className="pt-1">
+                    <a
+                      href={inspectingVendor.vendorProfile.materialCertUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-xl bg-neutral-100 px-4 py-2.5 text-xs font-bold hover:bg-neutral-200 transition"
+                    >
+                      <FileText className="h-4 w-4 text-[#163C30]" /> View Uploaded Material Spec Sheet / Certificate ↗
+                    </a>
+                  </div>
+                )}
+              </section>
+
+              {/* SECTION 3: LEGAL & FULFILMENT */}
+              <section className="rounded-2xl border border-black/10 p-5 space-y-4">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#163C30] border-b pb-2">
+                  Section 3: Legal KYC &amp; Shipping Fulfilment
+                </h3>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <span className="text-xs text-neutral-400 block">Registration Type</span>
+                    <strong className="text-neutral-800">
+                      {inspectingVendor.vendorProfile?.registrationType || 'Sole Proprietorship'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-neutral-400 block">PAN Number</span>
+                    <strong className="font-mono text-neutral-800">
+                      {inspectingVendor.vendorProfile?.panNumber || 'On file'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-neutral-400 block">GST Status</span>
+                    <strong className="font-mono text-neutral-800">
+                      {inspectingVendor.vendorProfile?.gstin
+                        ? `GSTIN: ${inspectingVendor.vendorProfile.gstin}`
+                        : inspectingVendor.vendorProfile?.gstRegistered
+                        ? 'GST Registered'
+                        : 'Non-GST'}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  {inspectingVendor.vendorProfile?.panDocUrl && (
+                    <a
+                      href={inspectingVendor.vendorProfile.panDocUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold hover:bg-neutral-50"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> View PAN Card Document ↗
+                    </a>
+                  )}
+                  {inspectingVendor.vendorProfile?.gstDocUrl && (
+                    <a
+                      href={inspectingVendor.vendorProfile.gstDocUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold hover:bg-neutral-50"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> View GST Certificate ↗
+                    </a>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t">
+                  <div>
+                    <span className="text-xs text-neutral-400 block">Warehouse / Dispatch Address</span>
+                    <p className="text-xs mt-1 bg-[#F8F9FA] p-2.5 rounded-xl">
+                      {inspectingVendor.vendorProfile?.warehouseAddress ||
+                        inspectingVendor.vendorProfile?.businessAddress ||
+                        'Registered warehouse address'}
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <div>
+                      <span className="text-xs text-neutral-400 block">Average Dispatch SLA</span>
+                      <strong className="text-xs">
+                        {inspectingVendor.vendorProfile?.dispatchTime || '1–2 Business Days'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-xs text-neutral-400 block">Return &amp; Exchange Acceptance</span>
+                      <strong className="text-xs">
+                        {inspectingVendor.vendorProfile?.acceptsReturns !== false
+                          ? 'Yes (Accepts 14-Day Returns)'
+                          : 'No'}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            {/* Modal Footer Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-5">
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-bold uppercase text-neutral-500">
+                  Set Platform Commission %:
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={inspectCommission}
+                  onChange={(e) => setInspectCommission(Number(e.target.value))}
+                  className="w-20 rounded-xl border px-3 py-2 text-sm font-bold text-center"
+                />
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setInspectingVendor(null)}
+                  className="rounded-full border px-5 py-2.5 text-xs font-bold hover:bg-neutral-50"
+                >
+                  Close
+                </button>
+
+                {inspectingVendor.vendorProfile?.status !== 'approved' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleVendorDecision(inspectingVendor._id, 'approved', inspectCommission);
+                      setInspectingVendor(null);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-6 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
+                  >
+                    <CheckCircle2 className="h-4 w-4" /> Approve &amp; Activate Store
+                  </button>
+                )}
+
+                {inspectingVendor.vendorProfile?.status !== 'suspended' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleVendorDecision(inspectingVendor._id, 'suspended', inspectCommission);
+                      setInspectingVendor(null);
+                    }}
+                    className="rounded-full border border-rose-300 px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                  >
+                    Suspend Store
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -26,8 +26,31 @@ exports.protect = asyncHandler(async (req, res, next) => {
 });
 
 exports.adminOnly = (req, res, next) => {
+  if (req.user?.role !== 'admin' && req.user?.role !== 'staff') {
+    const err = new Error('Admin or Staff access required');
+    err.statusCode = 403;
+    return next(err);
+  }
+  next();
+};
+
+exports.superAdminOnly = (req, res, next) => {
   if (req.user?.role !== 'admin') {
-    const err = new Error('Admin access required');
+    const err = new Error('Super Admin permission required for this action');
+    err.statusCode = 403;
+    return next(err);
+  }
+  next();
+};
+
+exports.vendorOnly = (req, res, next) => {
+  if (req.user?.role !== 'vendor' && req.user?.role !== 'admin') {
+    const err = new Error('Vendor account required');
+    err.statusCode = 403;
+    return next(err);
+  }
+  if (req.user.role === 'vendor' && req.user.vendorProfile?.status !== 'approved') {
+    const err = new Error('Your vendor store is pending Super Admin approval');
     err.statusCode = 403;
     return next(err);
   }

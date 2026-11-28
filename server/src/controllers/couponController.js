@@ -2,6 +2,7 @@
 const Coupon = require('../models/Coupon');
 const Product = require('../models/Product');
 const asyncHandler = require('../utils/asyncHandler');
+const mongoose = require('mongoose');
 
 exports.calculateCouponDiscount = async (code, subtotal, items = []) => {
   if (!code) return { discount: 0, coupon: null };
@@ -30,12 +31,17 @@ exports.calculateCouponDiscount = async (code, subtotal, items = []) => {
     );
   }
 
+  const prodId = item.product || item.productId;
+  const prod = mongoose.Types.ObjectId.isValid(prodId)
+  ? await Product.findById(prodId).select('category price')
+  : null;
+
   // Category eligibility check (if coupon is restricted to a category and items are supplied)
   let eligibleSubtotal = subtotal;
   if (coupon.applicableCategory && coupon.applicableCategory !== 'all' && items.length > 0) {
     eligibleSubtotal = 0;
     for (const item of items) {
-      const prod = await Product.findById(item.productId).select('category price');
+      const prod = await mongoose.Types.ObjectId.isValid(item.productId).select('category price');
       if (prod && prod.category === coupon.applicableCategory) {
         eligibleSubtotal += prod.price * item.quantity;
       }

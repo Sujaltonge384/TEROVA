@@ -6,6 +6,17 @@ const asyncHandler = require('../utils/asyncHandler');
 const signToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN });
 
+// Helper so register & login always return the exact same user shape
+const formatUserResponse = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone || '',
+  addresses: user.addresses || [],
+  role: user.role,
+  vendorProfile: user.vendorProfile || { status: 'none' },
+});
+
 exports.register = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body;
   const exists = await User.findOne({ email });
@@ -21,7 +32,7 @@ exports.register = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     token,
-    user: { id: user._id, name: user.name, email: user.email, role: user.role },
+    user: formatUserResponse(user),
   });
 });
 
@@ -38,7 +49,7 @@ exports.login = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     token,
-    user: { id: user._id, name: user.name, email: user.email, role: user.role },
+    user: formatUserResponse(user),
   });
 });
 

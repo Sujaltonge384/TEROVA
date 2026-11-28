@@ -1,25 +1,34 @@
 // server/src/routes/adminRoutes.js
 const router = require('express').Router();
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const multer = require('multer');
+const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
+const { uploadImage } = require('../controllers/uploadController');
 const {
   getOverview,
   getSettings,
   updateSettings,
+  updateVendorStatus,
+  moderateProduct,
+  adjustInventory,
+  updateReturnStatus,
+  updateStaffRole,
 } = require('../controllers/adminController');
 
-const multer = require('multer');
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
 });
-const { uploadImage } = require('../controllers/uploadController');
-
-router.post('/upload', upload.single('image'), uploadImage);
 
 router.use(protect, adminOnly);
 
 router.get('/overview', getOverview);
 router.get('/settings', getSettings);
-router.put('/settings', updateSettings);
+router.put('/settings', superAdminOnly, updateSettings);
+router.patch('/vendors/:id', superAdminOnly, updateVendorStatus);
+router.patch('/products/:id/approval', moderateProduct);
+router.patch('/inventory/adjust', adjustInventory);
+router.patch('/returns/:id', updateReturnStatus);
+router.patch('/staff', superAdminOnly, updateStaffRole);
+router.post('/upload', upload.single('image'), uploadImage);
 
 module.exports = router;

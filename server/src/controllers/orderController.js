@@ -1,12 +1,50 @@
 // server/src/controllers/orderController.js
+const mongoose = require('mongoose');
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const User = require('../models/User');
+const ReturnRequest = require('../models/ReturnRequest');
 const asyncHandler = require('../utils/asyncHandler');
 const { calculateCouponDiscount } = require('./couponController');
 const { sendEmailSafe } = require('../utils/mailer');
+const { logAudit } = require('../utils/audit');
+
+const FALLBACK_SLUGS = {
+  'prod-1': 'obsidian-flap-backpack',
+  'prod-2': 'cognac-weekender-duffle',
+  'prod-3': 'voyager-trunk-trolley',
+  'prod-4': 'heritage-satchel-briefcase',
+  'prod-5': 'duo-tone-bifold-wallet',
+  'prod-6': 'nopal-structured-tote',
+  'prod-7': 'botanica-roll-top-pack',
+  'prod-8': 'passport-card-sleeve',
+};
+
+const resolveProductAndVariant = async (item) => {
+  let product = null;
+  if (mongoose.Types.ObjectId.isValid(item.productId)) {
+    product = await Product.findById(item.productId);
+  } else {
+    const slug = item.slug || FALLBACK_SLUGS[item.productId];
+    if (slug) product = await Product.findOne({ slug });
+  }
+  if (!product) return { product: null, variant: null };
+
+  let variant = null;
+  if (mongoose.Types.ObjectId.isValid(item.variantId)) {
+    variant = product.variants.id(item.variantId);
+  }
+  if (!variant && item.colorName) {
+    variant = product.variants.find(
+      (v) => v.colorName.toLowerCase() === item.colorName.toLowerCase()
+    );
+  }
+  if (!variant) variant = product.variants[0];
+
+  return { product, variant };
+};
 
 const getRazorpayInstance = () => {
   if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
@@ -22,29 +60,22 @@ const getRazorpayInstance = () => {
 exports.createPaymentOrder = asyncHandler(async (req, res) => {
   const { items, couponCode } = req.body;
   if (!items || items.length === 0) {
-    const err = new Error('Your bag is empty');
-    err.statusCode = 400;
-    throw err;
+    throw Object.assign(new Error('Your bag is empty'), { statusCode: 400 });
   }
 
   let totalAmount = 0;
   for (const item of items) {
-    const product = await Product.findById(item.productId);
+    const { product, variant } = await resolveProductAndVariant(item);
     if (!product) {
-      const err = new Error('One or more products are no longer available');
-      err.statusCode = 404;
-      throw err;
+      throw Object.assign(new Error('One or more products are no longer available'), { statusCode: 404 });
     }
-    const variant = product.variants.id(item.variantId);
     if (!variant || variant.stock < item.quantity) {
-      const err = new Error(`Insufficient stock for ${product.name}`);
-      err.statusCode = 400;
-      throw err;
+      throw Object.assign(new Error(`Insufficient stock for ${product.name}`), { statusCode: 400 });
     }
     totalAmount += product.price * item.quantity;
   }
 
-  const { discount } = await calculateCouponDiscount(couponCode, totalAmount);
+  const { discount } = await calculateCouponDiscount(couponCode, totalAmount, items);
   const payableAmount = Math.max(0, totalAmount - discount);
 
   const rzp = getRazorpayInstance();
@@ -77,12 +108,9 @@ exports.createPaymentOrder = asyncHandler(async (req, res) => {
 exports.createOrder = asyncHandler(async (req, res) => {
   const { items, shippingAddress, paymentMethod, paymentDetails, couponCode } = req.body;
   if (!items || items.length === 0) {
-    const err = new Error('No order items provided');
-    err.statusCode = 400;
-    throw err;
+    throw Object.assign(new Error('No order items provided'), { statusCode: 400 });
   }
 
-  // 1. Verify Razorpay signature if live keys are active & payment is not COD/sandbox
   if (paymentMethod !== 'COD' && process.env.RAZORPAY_KEY_SECRET && !paymentDetails?.sandbox) {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
       paymentDetails || {};
@@ -92,31 +120,23 @@ exports.createOrder = asyncHandler(async (req, res) => {
       .digest('hex');
 
     if (expectedSign !== razorpay_signature) {
-      const err = new Error('Payment verification failed. Please try again.');
-      err.statusCode = 400;
-      throw err;
+      throw Object.assign(new Error('Payment verification failed. Please try again.'), { statusCode: 400 });
     }
   }
 
-  // 2. Verify products, check stock, deduct stock & calculate subtotal
   let totalAmount = 0;
   const verifiedItems = [];
 
   for (const item of items) {
-    const product = await Product.findById(item.productId);
+    const { product, variant } = await resolveProductAndVariant(item);
     if (!product) {
-      const err = new Error('Product not found');
-      err.statusCode = 404;
-      throw err;
+      throw Object.assign(new Error('Product not found'), { statusCode: 404 });
     }
-
-    const variant = product.variants.id(item.variantId);
     if (!variant || variant.stock < item.quantity) {
-      const err = new Error(
-        `Sorry, "${product.name}" (${variant?.colorName || ''}) is out of stock.`
+      throw Object.assign(
+        new Error(`Sorry, "${product.name}" (${variant?.colorName || ''}) is out of stock.`),
+        { statusCode: 400 }
       );
-      err.statusCode = 400;
-      throw err;
     }
 
     variant.stock -= item.quantity;
@@ -125,6 +145,9 @@ exports.createOrder = asyncHandler(async (req, res) => {
     totalAmount += product.price * item.quantity;
     verifiedItems.push({
       product: product._id,
+      vendor: product.vendor || null,
+      vendorName: product.vendorName || 'Verdant Hide House',
+      itemStatus: 'Placed',
       name: product.name,
       colorName: variant.colorName,
       sku: variant.sku,
@@ -134,11 +157,9 @@ exports.createOrder = asyncHandler(async (req, res) => {
     });
   }
 
-  // 3. Apply promo code discount server-side
-  const { discount, coupon } = await calculateCouponDiscount(couponCode, totalAmount);
+  const { discount, coupon } = await calculateCouponDiscount(couponCode, totalAmount, verifiedItems);
   const finalAmount = Math.max(0, totalAmount - discount);
 
-  // 4. Create immutable Order record
   const order = await Order.create({
     user: req.user._id,
     orderNumber: `VH-${Date.now().toString().slice(-6)}`,
@@ -157,10 +178,8 @@ exports.createOrder = asyncHandler(async (req, res) => {
     await coupon.save();
   }
 
-  // 5. Clear customer's saved cart
   await User.findByIdAndUpdate(req.user._id, { $set: { cart: [] } });
 
-  // 6. Send Order Confirmation Email (non-blocking)
   sendEmailSafe({
     to: req.user.email,
     subject: `Order Confirmed ${order.orderNumber} — Verdant Hide`,
@@ -194,10 +213,16 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   }).populate('user', 'name email');
 
   if (!order) {
-    const err = new Error('Order not found');
-    err.statusCode = 404;
-    throw err;
+    throw Object.assign(new Error('Order not found'), { statusCode: 404 });
   }
+
+  await logAudit({
+    req,
+    action: 'ORDER_STATUS_UPDATE',
+    entity: 'Order',
+    entityId: order.orderNumber,
+    summary: `Order ${order.orderNumber} updated to ${order.orderStatus}${trackingNumber ? ` (AWB: ${trackingNumber})` : ''}`,
+  });
 
   if (order.user?.email) {
     sendEmailSafe({
@@ -208,4 +233,37 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   }
 
   res.json({ success: true, order });
+});
+
+exports.requestReturnOrCancel = asyncHandler(async (req, res) => {
+  const { type = 'Return', reason } = req.body;
+  if (!reason || reason.trim().length < 5) {
+    throw Object.assign(new Error('Please provide a reason (min 5 characters)'), { statusCode: 400 });
+  }
+
+  const order = await Order.findById(req.params.id);
+  if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+  if (order.user.toString() !== req.user._id.toString()) {
+    throw Object.assign(new Error('Not authorized'), { statusCode: 403 });
+  }
+
+  const existing = await ReturnRequest.findOne({ order: order._id });
+  if (existing) {
+    throw Object.assign(
+      new Error(`Request ${existing.rmaNumber} already exists for this order.`),
+      { statusCode: 400 }
+    );
+  }
+
+  const returnReq = await ReturnRequest.create({
+    rmaNumber: `RMA-${Date.now().toString().slice(-6)}`,
+    order: order._id,
+    orderNumber: order.orderNumber,
+    user: req.user._id,
+    type,
+    reason: reason.trim(),
+    refundAmount: order.totalAmount,
+  });
+
+  res.status(201).json({ success: true, returnRequest: returnReq });
 });
