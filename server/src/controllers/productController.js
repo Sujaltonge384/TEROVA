@@ -2,18 +2,42 @@
 const Product = require('../models/Product');
 const asyncHandler = require('../utils/asyncHandler');
 
+// Inside server/src/controllers/productController.js
 exports.getProducts = asyncHandler(async (req, res) => {
-  const { category, showcase, search } = req.query;
-  const filter = { isActive: true, approvalStatus: 'approved' };
-   if (category && category !== 'all') filter.category = category;
-   if (req.query.material && req.query.material !== 'all') {
-      filter.material = { $regex: req.query.material, $options: 'i' };
-    }
-   if (req.query.vendor && req.query.vendor !== 'all') {
-      filter.vendorName = req.query.vendor;
-   };
+  const { category, showcase, search, material, vendor } = req.query;
+  const filter = {
+    isActive: true,
+    approvalStatus: { $ne: 'rejected' }, // Include approved and legacy products
+  };
 
-  const products = await Product.find(filter).sort({ displayOrder: 1, createdAt: -1 });
+  if (category && category !== 'all') filter.category = category;
+  if (material && material !== 'all') {
+    filter.material = { $regex: material, $options: 'i' };
+  }
+  if (vendor && vendor !== 'all') {
+    filter.vendorName = vendor;
+  }
+  if (search) {
+    filter.name = { $regex: search, $options: 'i' };
+  }
+
+  if (showcase === 'true') {
+    filter.featuredInShowcase = true;
+  }
+
+  let products = await Product.find(filter).sort({ displayOrder: 1, createdAt: -1 });
+
+  // SAFETY NET: If showcase was requested but fewer than 2 products have featuredInShowcase=true,
+  // fetch the top 5 flagship active products so the animation ALWAYS has all products!
+  if (showcase === 'true' && products.length < 2) {
+    products = await Product.find({
+      isActive: true,
+      approvalStatus: { $ne: 'rejected' },
+    })
+      .sort({ displayOrder: 1, createdAt: -1 })
+      .limit(5);
+  }
+
   res.json({ success: true, count: products.length, products });
 });
 

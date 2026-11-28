@@ -129,15 +129,17 @@ export default function HomeExperience() {
   const { addToCart, toggleWishlist, isInWishlist } = useStore();
 
   // Sync live MongoDB showcase products when Express is running
+  // In client/src/components/HomeExperience.tsx
   useEffect(() => {
     apiFetch<{ products: any[] }>('/products?showcase=true')
       .then((res) => {
-        if (res.products?.length) {
+        // Only override if the backend returns at least 2 showcase products
+        if (res.products && res.products.length >= 2) {
           setProducts(res.products);
         }
       })
       .catch(() => {
-        // Keeps buildLocalShowcase silently
+        // Keeps buildLocalShowcase (5 products)
       });
   }, []);
 
@@ -181,7 +183,7 @@ export default function HomeExperience() {
       // unless scrolling UP at the very top (scrollTop <= 2) to return to Product 5
       if (stage === products.length) {
         const scrollTop = extraSectionRef.current?.scrollTop ?? 0;
-        if (e.deltaY < 0 && scrollTop <= 2) {
+        if (e.deltaY < 0 && scrollTop <2) {
           e.preventDefault();
           const now = Date.now();
           if (now - lastScrollTime.current < 700) return;
