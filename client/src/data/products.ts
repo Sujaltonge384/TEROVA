@@ -122,15 +122,15 @@ export const PRODUCTS: Product[] = [
     colorHex: '#1D2D44',
     rating: 5.0,
     specs: ['RFID Protected', '6 Card Slots + Coin Zip', 'Ultra-Slim 1.2cm Profile', 'Corn Bio-Leather'],
-    theme: {
-      bg: '#162133',
-      text: '#F4EFE6',
-      mutedText: '#9DB0C9',
-      accent: '#D6A066',
-      buttonBg: '#D6A066',
-      buttonText: '#162133',
-      isDark: true,
-    },
+   theme: {
+  bg: '#DCE6F2',
+  text: '#142136',
+  mutedText: '#4A5D7A',
+  accent: '#9C622B',
+  buttonBg: '#142136',
+  buttonText: '#F6F4EF',
+  isDark: false,
+},
   },
 ];
 
