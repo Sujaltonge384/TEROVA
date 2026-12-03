@@ -39,14 +39,21 @@ export default function OurStoryPage() {
             </p>
           </div>
         </div>
-        <div>
+        <div className="flex flex-wrap items-center gap-4">
           <Link
-            href="/shop"
-            className="inline-block rounded-full bg-[#16171A] px-8 py-4 text-xs font-bold uppercase tracking-widest text-white"
+            href="/collection"
+            className="inline-block rounded-full bg-[#16171A] px-8 py-4 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition"
           >
             Explore the Collection
           </Link>
+          <Link
+            href="/vendor"
+            className="inline-block rounded-full border border-black/20 bg-white px-8 py-4 text-xs font-bold uppercase tracking-widest text-[#163C30] hover:bg-neutral-50 transition"
+          >
+            Partner / Sell With Us →
+          </Link>
         </div>
+        
       </div>
     </div>
   );

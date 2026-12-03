@@ -1,19 +1,22 @@
 // mobile/src/navigation/AppNavigator.tsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Home, Grid, ShoppingBag, Heart, User } from 'lucide-react-native';
+
+import OnboardingScreen from '../screens/OnboardingScreen';
 import HomeShowcaseScreen from '../screens/HomeShowcaseScreen';
 import CollectionScreen from '../screens/CollectionScreen';
 import ProductDetailScreen from '../screens/ProductDetailScreen';
 import BagScreen from '../screens/BagScreen';
 import WishlistScreen from '../screens/WishlistScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import { useStore } from '../context/StoreContext';
 import CheckoutScreen from '../screens/CheckoutScreen';
 import OrdersScreen from '../screens/OrdersScreen';
-
+import { useStore } from '../context/StoreContext';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -26,7 +29,7 @@ function MainTabs() {
         headerShown: false,
         tabBarActiveTintColor: '#163C30',
         tabBarInactiveTintColor: '#888',
-        tabBarStyle: { height: 64, paddingBottom: 8, paddingTop: 6 },
+        tabBarStyle: { height: 62, paddingBottom: 8, paddingTop: 6 },
       }}
     >
       <Tab.Screen
@@ -62,13 +65,31 @@ function MainTabs() {
 }
 
 export default function AppNavigator() {
+  const [initialRoute, setInitialRoute] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const seen = await AsyncStorage.getItem('hasSeenOnboarding');
+      setInitialRoute(seen === 'true' ? 'MainTabs' : 'Onboarding');
+    })();
+  }, []);
+
+  if (!initialRoute) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#16171A', justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#D4AF37" />
+      </View>
+    );
+  }
+
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         <Stack.Screen name="MainTabs" component={MainTabs} />
-<Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
-<Stack.Screen name="Checkout" component={CheckoutScreen} />
-<Stack.Screen name="Orders" component={OrdersScreen} />
+        <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
+        <Stack.Screen name="Checkout" component={CheckoutScreen} />
+        <Stack.Screen name="Orders" component={OrdersScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
