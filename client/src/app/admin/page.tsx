@@ -33,6 +33,7 @@ import {
   Eye,
   FileText,
   Globe,
+  Shield,
 } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
@@ -51,6 +52,7 @@ type Tab =
   | 'customers'
   | 'staff'
   | 'audit'
+  | 'logins'
   | 'settings';
 
 const THEME_PRESETS: Record<string, any> = {
@@ -155,6 +157,9 @@ export default function AdminDashboard() {
   const [vendorPayouts, setVendorPayouts] = useState<any[]>([]);
   const [returnsList, setReturnsList] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [loginLogs, setLoginLogs] = useState<any[]>([]);
+  const [loginSummary, setLoginSummary] = useState<any>({});
+  const [loginFilter, setLoginFilter] = useState<'ALL' | 'SUCCESS' | 'FAILED'>('ALL');
   const [staffForm, setStaffForm] = useState({
     email: '',
     role: 'staff',
@@ -192,11 +197,12 @@ export default function AdminDashboard() {
     setLoading(true);
     setError('');
     try {
-      const [ov, st, cp, sp] = await Promise.all([
+      const [ov, st, cp, sp, lg] = await Promise.all([
         apiFetch<any>('/admin/overview'),
         apiFetch<any>('/admin/settings'),
         apiFetch<any>('/coupons').catch(() => ({ coupons: [] })),
         apiFetch<any>('/support').catch(() => ({ tickets: [] })),
+        apiFetch<any>('/admin/login-activity').catch(() => ({ logs: [], summary: {} })),
       ]);
       setStats(ov.stats || {});
       setAnalytics(ov.analytics || {});
@@ -211,6 +217,8 @@ export default function AdminDashboard() {
       setSettings(st.config || {});
       setCoupons(cp.coupons || []);
       setTickets(sp.tickets || []);
+      setLoginLogs(lg.logs || []);
+      setLoginSummary(lg.summary || {});
     } catch (err: any) {
       setError(err.message || 'Admin authorization required');
     } finally {
@@ -227,7 +235,6 @@ export default function AdminDashboard() {
     }
   }, [user]);
 
-  // Prevent background page from scrolling when modal is open (removes outer scrollbar)
   useEffect(() => {
     if (inspectingVendor || productModalOpen) {
       document.body.style.overflow = 'hidden';
@@ -627,6 +634,9 @@ export default function AdminDashboard() {
         { id: 'customers', label: 'Customers', icon: Users },
         { id: 'staff', label: 'Staff & Roles', icon: UserCog },
         { id: 'audit', label: 'Audit Logs', icon: History },
+        ...(userRole === 'admin'
+          ? [{ id: 'logins' as Tab, label: 'Login Activity', icon: Shield, badge: loginSummary.failed24h || 0 }]
+          : []),
         { id: 'settings', label: 'Configuration', icon: Settings },
       ],
     },
@@ -656,7 +666,7 @@ export default function AdminDashboard() {
             </button>
           </div>
 
-          <nav className="space-y-4 overflow-y-auto pr-1 flex-1">
+          <nav className="space-y-4 overflow-y-auto pr-1 flex-1 no-scrollbar">
             {navGroups.map((grp) => (
               <div key={grp.group} className="space-y-1">
                 <p className="px-3 text-[10px] font-black uppercase tracking-widest text-neutral-400">
@@ -860,8 +870,8 @@ export default function AdminDashboard() {
                           <strong>{stats.openReturns || 0}</strong>
                         </div>
                         <div className="flex justify-between rounded-xl bg-[#F8F9FA] p-3.5 text-sm">
-                          <span>Registered Customers</span>
-                          <strong>{stats.totalCustomers || 0}</strong>
+                          <span>Failed Logins (24h)</span>
+                          <strong className="text-rose-600">{loginSummary.failed24h || 0}</strong>
                         </div>
                       </div>
                     </div>
@@ -989,7 +999,7 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* TAB: VENDORS (CLEAN & NON-DUPLICATED) */}
+              {/* TAB: VENDORS */}
               {tab === 'vendors' && (
                 <div className="space-y-6">
                   <div>
@@ -1088,7 +1098,6 @@ export default function AdminDashboard() {
                             </div>
 
                             <div className="flex items-center gap-2 pt-2 border-t border-black/5">
-                              {/* Open Full Application Review Modal */}
                               <button
                                 onClick={() => {
                                   setInspectingVendor(v);
@@ -1652,7 +1661,7 @@ export default function AdminDashboard() {
                           required
                           value={newCoupon.expiresAt}
                           onChange={(e) => setNewCoupon({ ...newCoupon, expiresAt: e.target.value })}
-                          className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                          className="mt-1 w-full rounded-xl border px-3 py-2.5 text-sm"
                         />
                       </div>
                     </div>
@@ -1886,6 +1895,141 @@ export default function AdminDashboard() {
                 </div>
               )}
 
+              {/* TAB: LOGIN ACTIVITY & SECURITY MONITOR */}
+              {tab === 'logins' && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="rounded-2xl bg-white p-6 border border-black/5">
+                      <p className="text-xs font-bold uppercase text-neutral-400">
+                        Successful Logins (24h)
+                      </p>
+                      <p className="mt-2 text-3xl font-black text-emerald-700">
+                        {loginSummary.success24h || 0}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white p-6 border border-black/5">
+                      <p className="text-xs font-bold uppercase text-neutral-400">
+                        Failed Attempts (24h)
+                      </p>
+                      <p className="mt-2 text-3xl font-black text-rose-600">
+                        {loginSummary.failed24h || 0}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white p-6 border border-black/5">
+                      <p className="text-xs font-bold uppercase text-neutral-400">
+                        Suspicious Accounts (≥3 Fails)
+                      </p>
+                      <p className="mt-2 text-3xl font-black text-amber-600">
+                        {loginSummary.suspiciousAccounts?.length || 0}
+                      </p>
+                    </div>
+                  </div>
+
+                  {loginSummary.suspiciousAccounts?.length > 0 && (
+                    <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 space-y-1">
+                      <p className="flex items-center gap-2 text-xs font-black uppercase text-rose-800">
+                        <AlertTriangle className="h-4 w-4" /> Suspicious Repeated Login Failures Detected (24h)
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {loginSummary.suspiciousAccounts.map((sa: any) => (
+                          <span
+                            key={sa.email}
+                            className="rounded-full bg-white border border-rose-300 px-3 py-1 text-xs font-bold text-rose-800"
+                          >
+                            {sa.email} — {sa.attempts} failed attempts
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h2 className="text-xl font-black">
+                        Login Activity History ({loginLogs.length})
+                      </h2>
+                      <div className="flex items-center gap-2">
+                        {(['ALL', 'SUCCESS', 'FAILED'] as const).map((f) => (
+                          <button
+                            key={f}
+                            onClick={() => setLoginFilter(f)}
+                            className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                              loginFilter === f
+                                ? 'bg-[#163C30] text-white'
+                                : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                            }`}
+                          >
+                            {f}
+                          </button>
+                        ))}
+                        <button
+                          onClick={loadData}
+                          className="rounded-full border px-3.5 py-1.5 text-xs font-bold hover:bg-neutral-50"
+                        >
+                          Refresh
+                        </button>
+                      </div>
+                    </div>
+
+                    {loginLogs.length === 0 ? (
+                      <p className="text-sm text-neutral-500 py-8 text-center">
+                        No login events recorded yet. Sign out and log back in (or try a wrong password) to see live logs!
+                      </p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b uppercase text-neutral-500">
+                            <tr>
+                              <th className="py-3">Time (IST)</th>
+                              <th>Email</th>
+                              <th>Role</th>
+                              <th>Status</th>
+                              <th>Reason</th>
+                              <th>IP Address</th>
+                              <th>Device / Browser</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {loginLogs
+                              .filter((l) =>
+                                loginFilter === 'ALL' ? true : l.status === loginFilter
+                              )
+                              .map((log) => (
+                                <tr key={log._id} className="border-b last:border-0">
+                                  <td className="py-3 whitespace-nowrap text-neutral-500">
+                                    {new Date(log.createdAt).toLocaleString('en-IN')}
+                                  </td>
+                                  <td className="font-bold">{log.email}</td>
+                                  <td className="uppercase font-semibold">{log.role}</td>
+                                  <td>
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                        log.status === 'SUCCESS'
+                                          ? 'bg-emerald-100 text-emerald-800'
+                                          : 'bg-rose-100 text-rose-700'
+                                      }`}
+                                    >
+                                      {log.status === 'SUCCESS' && (
+                                        <CheckCircle2 className="h-3 w-3" />
+                                      )}
+                                      {log.status}
+                                    </span>
+                                  </td>
+                                  <td>{log.reason}</td>
+                                  <td className="font-mono text-neutral-600">{log.ip || '—'}</td>
+                                  <td className="max-w-[200px] truncate text-neutral-500">
+                                    {log.userAgent || '—'}
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* TAB: CONFIGURATION */}
               {tab === 'settings' && settings && (
                 <form
@@ -1977,8 +2121,8 @@ export default function AdminDashboard() {
 
       {/* ADD / EDIT PRODUCT MODAL */}
       {productModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 overflow-y-auto">
-          <div className="my-8 w-full max-w-2xl rounded-3xl bg-white p-6 md:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 overflow-hidden">
+          <div className="w-full max-w-2xl rounded-3xl bg-white p-6 md:p-8 shadow-2xl max-h-[90vh] overflow-y-auto no-scrollbar">
             <div className="flex items-center justify-between border-b pb-4 mb-5">
               <h2 className="text-xl font-black">
                 {editingId ? 'Edit Product' : 'Add New Product'}
@@ -2250,13 +2394,10 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* ============================================================== */}
       {/* SUPER ADMIN: FULL VENDOR APPLICATION REVIEW MODAL */}
-      {/* ============================================================== */}
       {inspectingVendor && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-hidden">
           <div className="w-full max-w-4xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto no-scrollbar space-y-6">
-            {/* Modal Header */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
               <div className="flex items-center gap-4">
                 {inspectingVendor.vendorProfile?.brandLogo ? (
@@ -2304,9 +2445,7 @@ export default function AdminDashboard() {
               </button>
             </div>
 
-            {/* Application Details Body (3 Sections) */}
             <div className="space-y-6 text-sm">
-              {/* SECTION 1: BUSINESS & CONTACT INFO */}
               <section className="rounded-2xl border border-black/10 p-5 space-y-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#163C30] border-b pb-2">
                   Section 1: Business &amp; Contact Information
@@ -2369,22 +2508,21 @@ export default function AdminDashboard() {
                     </a>
                   )}
                   {inspectingVendor.vendorProfile?.instagramUrl && (
-  <a
-    href={inspectingVendor.vendorProfile.instagramUrl}
-    target="_blank"
-    rel="noreferrer"
-    className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-700 hover:underline"
-  >
-    <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
-      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-    </svg>
-    <span>View Social Media ↗</span>
-  </a>
-)}
+                    <a
+                      href={inspectingVendor.vendorProfile.instagramUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-700 hover:underline"
+                    >
+                      <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
+                        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                      </svg>
+                      <span>View Social Media ↗</span>
+                    </a>
+                  )}
                 </div>
               </section>
 
-              {/* SECTION 2: BRAND & MATERIAL DISCLOSURE */}
               <section className="rounded-2xl border border-black/10 p-5 space-y-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#163C30] border-b pb-2">
                   Section 2: Brand Profile &amp; Plant-Based Material Disclosure
@@ -2466,7 +2604,6 @@ export default function AdminDashboard() {
                 )}
               </section>
 
-              {/* SECTION 3: LEGAL & FULFILMENT */}
               <section className="rounded-2xl border border-black/10 p-5 space-y-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#163C30] border-b pb-2">
                   Section 3: Legal KYC &amp; Shipping Fulfilment
@@ -2549,7 +2686,6 @@ export default function AdminDashboard() {
               </section>
             </div>
 
-            {/* Modal Footer Controls */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-5">
               <div className="flex items-center gap-2">
                 <label className="text-xs font-bold uppercase text-neutral-500">

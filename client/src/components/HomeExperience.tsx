@@ -513,7 +513,7 @@ export default function HomeExperience() {
                     { title: 'Backpacks', slug: 'backpacks', img: '/images/backpack.png', bg: '#16171A', dark: true },
                     { title: 'Travel Trunks', slug: 'travel-bags', img: '/images/suitcase.png', bg: '#D7E0EC', dark: false },
                     { title: 'Satchels & Totes', slug: 'handbags', img: '/images/briefcase.png', bg: '#EFE1D3', dark: false },
-                    { title: 'Wallets & Carry', slug: 'wallets', img: '/images/wallet.png', bg: '#162133', dark: true },
+                    { title: 'Wallets & Carry', slug: 'wallets', img: '/images/wallet.png', bg: '#8DA6CE', dark: true },
                   ].map((cat) => (
                     <Link
                       key={cat.slug}

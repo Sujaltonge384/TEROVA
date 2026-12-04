@@ -7,6 +7,7 @@ const ReturnRequest = require('../models/ReturnRequest');
 const AuditLog = require('../models/AuditLog');
 const asyncHandler = require('../utils/asyncHandler');
 const { logAudit } = require('../utils/audit');
+const LoginActivity = require('../models/LoginActivity');
 
 exports.getOverview = asyncHandler(async (req, res) => {
   const [orders, products, customers, vendors, staff, returns, auditLogs] = await Promise.all([
@@ -295,4 +296,31 @@ exports.updateSettings = asyncHandler(async (req, res) => {
   });
 
   res.json({ success: true, config });
+});
+
+exports.getLoginActivity = asyncHandler(async (req, res) => {
+  const logs = await LoginActivity.find().sort({ createdAt: -1 }).limit(100);
+  const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const recent = logs.filter((l) => new Date(l.createdAt) >= last24h);
+
+  const failedByEmail = {};
+  recent
+    .filter((l) => l.status === 'FAILED')
+    .forEach((l) => {
+      failedByEmail[l.email] = (failedByEmail[l.email] || 0) + 1;
+    });
+
+  const suspiciousAccounts = Object.entries(failedByEmail)
+    .filter(([, count]) => count >= 3)
+    .map(([email, attempts]) => ({ email, attempts }));
+
+  res.json({
+    success: true,
+    summary: {
+      success24h: recent.filter((l) => l.status === 'SUCCESS').length,
+      failed24h: recent.filter((l) => l.status === 'FAILED').length,
+      suspiciousAccounts,
+    },
+    logs,
+  });
 });

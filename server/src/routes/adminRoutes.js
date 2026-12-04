@@ -3,6 +3,7 @@ const router = require('express').Router();
 const multer = require('multer');
 const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
 const { uploadImage } = require('../controllers/uploadController');
+const { getLoginActivity } = require('../controllers/adminController');
 const {
   getOverview,
   getSettings,
@@ -30,5 +31,6 @@ router.patch('/inventory/adjust', adjustInventory);
 router.patch('/returns/:id', updateReturnStatus);
 router.patch('/staff', superAdminOnly, updateStaffRole);
 router.post('/upload', upload.single('image'), uploadImage);
+router.get('/login-activity', superAdminOnly, getLoginActivity
 
 module.exports = router;

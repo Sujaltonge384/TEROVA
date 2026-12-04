@@ -50,6 +50,8 @@ vendorProfile: {
   country: { type: String, default: 'India' },
   websiteUrl: { type: String, trim: true, default: '' },
   instagramUrl: { type: String, trim: true, default: '' },
+  lastLoginAt: { type: Date, default: null },
+lastLoginIp: { type: String, default: '' },
 
   // Step 2: Brand & Plant-Based Material Disclosure
   brandLogo: { type: String, default: '' },
