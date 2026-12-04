@@ -196,7 +196,7 @@ const SEED_PRODUCTS = [
     variants: [
       {
         colorName: 'Midnight Navy & Espresso',
-        variantTitle: 'Voyager Trunk — Midnight Navy',
+        variantTitle: 'Voyager Trunk  Midnight Navy',
         variantNote: 'Deep oceanic navy shell framed with espresso bio-leather corner armor.',
         colorHex: '#203254',
         imageUrl: '/images/suitcase.png',
@@ -214,7 +214,7 @@ const SEED_PRODUCTS = [
       },
       {
         colorName: 'Forest Pine & Tan',
-        variantTitle: 'Voyager Trunk — Forest Pine',
+        variantTitle: 'Voyager Trunk  Forest Pine',
         variantNote: 'Heritage British racing green with warm tan bridle straps.',
         colorHex: '#244234',
         imageUrl: '/images/suitcase.png',
@@ -232,7 +232,7 @@ const SEED_PRODUCTS = [
       },
       {
         colorName: 'Charcoal Slate',
-        variantTitle: 'Voyager Trunk — Charcoal Slate',
+        variantTitle: 'Voyager Trunk  Charcoal Slate',
         variantNote: 'Monochrome matte slate engineered for minimalist frequent flyers.',
         colorHex: '#3B4048',
         imageUrl: '/images/suitcase.png',
@@ -277,7 +277,7 @@ const SEED_PRODUCTS = [
     variants: [
       {
         colorName: 'Chestnut Brown',
-        variantTitle: 'Heritage Satchel — Chestnut',
+        variantTitle: 'Heritage Satchel  Chestnut',
         variantNote: 'Burnished chestnut patina with solid antique brass clasp.',
         colorHex: '#6E371B',
         imageUrl: '/images/briefcase.png',
@@ -295,7 +295,7 @@ const SEED_PRODUCTS = [
       },
       {
         colorName: 'Warm Almond',
-        variantTitle: 'Heritage Satchel — Almond',
+        variantTitle: 'Heritage Satchel  Almond',
         variantNote: 'Light toasted-almond bio-leather for bright studio days.',
         colorHex: '#B68963',
         imageUrl: '/images/briefcase.png',
@@ -313,7 +313,7 @@ const SEED_PRODUCTS = [
       },
       {
         colorName: 'Noir Matte',
-        variantTitle: 'Heritage Satchel — Noir',
+        variantTitle: 'Heritage Satchel  Noir',
         variantNote: 'Architectural jet-black silhouette with gunmetal clasp.',
         colorHex: '#18181A',
         imageUrl: '/images/briefcase.png',
@@ -358,7 +358,7 @@ const SEED_PRODUCTS = [
     variants: [
       {
         colorName: 'Midnight & Warm Tan',
-        variantTitle: 'Duo-Tone Wallet — Navy & Tan',
+        variantTitle: 'Duo-Tone Wallet Navy & Tan',
         variantNote: 'Signature contrast stitching uniting deep marine and caramel corn-leather.',
         colorHex: '#1D2D44',
         imageUrl: '/images/wallet.png',
@@ -376,7 +376,7 @@ const SEED_PRODUCTS = [
       },
       {
         colorName: 'Terracotta & Cream',
-        variantTitle: 'Duo-Tone Wallet — Terracotta',
+        variantTitle: 'Duo-Tone Wallet  Terracotta',
         variantNote: 'Earthy clay-red exterior accented with raw oat-cream trim.',
         colorHex: '#9E4B36',
         imageUrl: '/images/wallet.png',
@@ -394,7 +394,7 @@ const SEED_PRODUCTS = [
       },
       {
         colorName: 'Olive & Obsidian',
-        variantTitle: 'Duo-Tone Wallet — Olive',
+        variantTitle: 'Duo-Tone Wallet  Olive',
         variantNote: 'Muted sage exterior paired with stealth charcoal card slots.',
         colorHex: '#4E5D42',
         imageUrl: '/images/wallet.png',

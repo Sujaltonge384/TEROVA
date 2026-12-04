@@ -45,7 +45,7 @@ export default function Footer() {
               <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">
                 PETA-Approved Vegan
               </span>
-              <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-neutral-300">
+              <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">
                 5-Year Warranty
               </span>
             </div>
@@ -106,11 +106,7 @@ export default function Footer() {
                   All Editions
                 </Link>
               </li>
-               <li>
-                <Link href="/vendor" className="hover:text-white transition text-[#D4AF37]">
-                  Sell With Us (Vendor)
-                </Link>
-              </li>
+              
               <li>
                 <Link href="/admin" className="hover:text-white transition">
                   Admin Console
