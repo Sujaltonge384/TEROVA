@@ -24,17 +24,20 @@ const FALLBACK_SLUGS = {
 
 const resolveProductAndVariant = async (item) => {
   let product = null;
-  if (mongoose.Types.ObjectId.isValid(item.productId)) {
-    product = await Product.findById(item.productId);
+  const prodId = item.productId || item.product;
+
+  if (mongoose.Types.ObjectId.isValid(prodId)) {
+    product = await Product.findById(prodId);
   } else {
-    const slug = item.slug || FALLBACK_SLUGS[item.productId];
+    const slug = item.slug || FALLBACK_SLUGS[prodId];
     if (slug) product = await Product.findOne({ slug });
   }
   if (!product) return { product: null, variant: null };
 
   let variant = null;
-  if (mongoose.Types.ObjectId.isValid(item.variantId)) {
-    variant = product.variants.id(item.variantId);
+  const varId = item.variantId;
+  if (mongoose.Types.ObjectId.isValid(varId)) {
+    variant = product.variants.id(varId);
   }
   if (!variant && item.colorName) {
     variant = product.variants.find(
@@ -56,30 +59,37 @@ const getRazorpayInstance = () => {
   });
 };
 
-// Step 1: Calculate verified total (with coupon) & create Razorpay order
+// =========================================================================
+// STEP 1: CREATE RAZORPAY PAYMENT ORDER
+// =========================================================================
 exports.createPaymentOrder = asyncHandler(async (req, res) => {
   const { items, couponCode } = req.body;
   if (!items || items.length === 0) {
     throw Object.assign(new Error('Your bag is empty'), { statusCode: 400 });
   }
 
-  let totalAmount = 0;
+  let subtotal = 0;
   for (const item of items) {
     const { product, variant } = await resolveProductAndVariant(item);
     if (!product) {
-      throw Object.assign(new Error('One or more products are no longer available'), { statusCode: 404 });
+      throw Object.assign(new Error('One or more products are unavailable'), { statusCode: 404 });
     }
     if (!variant || variant.stock < item.quantity) {
-      throw Object.assign(new Error(`Insufficient stock for ${product.name}`), { statusCode: 400 });
+      throw Object.assign(
+        new Error(`Insufficient stock for "${product.name}" (${variant?.colorName || ''})`),
+        { statusCode: 400 }
+      );
     }
-    totalAmount += product.price * item.quantity;
+    subtotal += product.price * item.quantity;
   }
 
-  const { discount } = await calculateCouponDiscount(couponCode, totalAmount, items);
-  const payableAmount = Math.max(0, totalAmount - discount);
+  // Calculate discount server-side
+  const { discount } = await calculateCouponDiscount(couponCode, subtotal, items);
+  const payableAmount = Math.max(0, subtotal - discount);
 
   const rzp = getRazorpayInstance();
   if (!rzp) {
+    // Fallback sandbox simulation if keys are missing
     return res.json({
       success: true,
       sandbox: true,
@@ -89,10 +99,15 @@ exports.createPaymentOrder = asyncHandler(async (req, res) => {
     });
   }
 
+  // Create real Razorpay order in INR (amount in paise: ₹1 = 100 paise)
   const rzpOrder = await rzp.orders.create({
-    amount: payableAmount * 100,
+    amount: Math.round(payableAmount * 100),
     currency: 'INR',
-    receipt: `rcpt_${Date.now()}`,
+    receipt: `vh_${Date.now().toString().slice(-8)}`,
+    notes: {
+      userId: req.user?._id?.toString() || 'guest',
+      couponCode: couponCode || 'NONE',
+    },
   });
 
   res.json({
@@ -104,43 +119,66 @@ exports.createPaymentOrder = asyncHandler(async (req, res) => {
   });
 });
 
-// Step 2: Verify payment, apply coupon, deduct stock & place order
+// =========================================================================
+// STEP 2: VERIFY PAYMENT & PLACE ORDER (UPI, CARD & COD)
+// =========================================================================
 exports.createOrder = asyncHandler(async (req, res) => {
   const { items, shippingAddress, paymentMethod, paymentDetails, couponCode } = req.body;
   if (!items || items.length === 0) {
     throw Object.assign(new Error('No order items provided'), { statusCode: 400 });
   }
 
-  if (paymentMethod !== 'COD' && process.env.RAZORPAY_KEY_SECRET && !paymentDetails?.sandbox) {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
-      paymentDetails || {};
-    const expectedSign = crypto
-      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest('hex');
+  // 1. Online Payment Verification (UPI / Cards / Netbanking)
+  if (paymentMethod !== 'COD') {
+    if (process.env.RAZORPAY_KEY_SECRET && !paymentDetails?.sandbox) {
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
+        paymentDetails || {};
 
-    if (expectedSign !== razorpay_signature) {
-      throw Object.assign(new Error('Payment verification failed. Please try again.'), { statusCode: 400 });
+      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+        throw Object.assign(new Error('Missing payment verification parameters'), { statusCode: 400 });
+      }
+
+      // Verify Razorpay HMAC SHA-256 signature
+      const expectedSignature = crypto
+        .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+        .digest('hex');
+
+      if (expectedSignature !== razorpay_signature) {
+        throw Object.assign(
+          new Error('Payment verification failed! The payment signature does not match.'),
+          { statusCode: 400 }
+        );
+      }
     }
   }
 
+  // 2. Validate items, recalculate subtotal & deduct stock atomically
   let totalAmount = 0;
   const verifiedItems = [];
 
   for (const item of items) {
     const { product, variant } = await resolveProductAndVariant(item);
-    if (!product) {
-      throw Object.assign(new Error('Product not found'), { statusCode: 404 });
+    if (!product || !variant) {
+      throw Object.assign(new Error('Product or colour variant not found'), { statusCode: 404 });
     }
-    if (!variant || variant.stock < item.quantity) {
+
+    // Atomic decrement in MongoDB: only deducts if available stock >= requested quantity
+    const updatedProduct = await Product.findOneAndUpdate(
+      {
+        _id: product._id,
+        variants: { $elemMatch: { _id: variant._id, stock: { $gte: item.quantity } } },
+      },
+      { $inc: { 'variants.$.stock': -item.quantity } },
+      { new: true }
+    );
+
+    if (!updatedProduct) {
       throw Object.assign(
-        new Error(`Sorry, "${product.name}" (${variant?.colorName || ''}) is out of stock.`),
+        new Error(`Sorry, "${product.name}" (${variant.colorName}) is out of stock!`),
         { statusCode: 400 }
       );
     }
-
-    variant.stock -= item.quantity;
-    await product.save();
 
     totalAmount += product.price * item.quantity;
     verifiedItems.push({
@@ -157,9 +195,11 @@ exports.createOrder = asyncHandler(async (req, res) => {
     });
   }
 
+  // 3. Apply promo code discount
   const { discount, coupon } = await calculateCouponDiscount(couponCode, totalAmount, verifiedItems);
   const finalAmount = Math.max(0, totalAmount - discount);
 
+  // 4. Save Order in MongoDB
   const order = await Order.create({
     user: req.user._id,
     orderNumber: `VH-${Date.now().toString().slice(-6)}`,
@@ -171,6 +211,10 @@ exports.createOrder = asyncHandler(async (req, res) => {
     totalAmount: finalAmount,
     paymentMethod,
     paymentStatus: paymentMethod === 'COD' ? 'Pending' : 'Paid',
+    paymentDetails: {
+      razorpayOrderId: paymentDetails?.razorpay_order_id || '',
+      razorpayPaymentId: paymentDetails?.razorpay_payment_id || '',
+    },
   });
 
   if (coupon) {
@@ -178,17 +222,36 @@ exports.createOrder = asyncHandler(async (req, res) => {
     await coupon.save();
   }
 
+  // 5. Clear customer's saved bag in database
   await User.findByIdAndUpdate(req.user._id, { $set: { cart: [] } });
+
+  // 6. Audit & Non-blocking Email confirmation
+  await logAudit({
+    req,
+    action: 'ORDER_PLACED',
+    entity: 'Order',
+    entityId: order.orderNumber,
+    summary: `Order ${order.orderNumber} placed for ₹${finalAmount.toLocaleString('en-IN')} via ${paymentMethod}`,
+  });
 
   sendEmailSafe({
     to: req.user.email,
-    subject: `Order Confirmed ${order.orderNumber} — Verdant Hide`,
-    html: `<h2>Thank you, ${shippingAddress.fullName}!</h2><p>Your order <strong>${order.orderNumber}</strong> for <strong>₹${finalAmount.toLocaleString('en-IN')}</strong> has been confirmed.</p>`,
+    subject: `Order Confirmed: ${order.orderNumber} — Verdant Hide`,
+    html: `
+      <h2>Thank you for your order, ${shippingAddress.fullName}!</h2>
+      <p>Your order <strong>${order.orderNumber}</strong> has been successfully placed.</p>
+      <p><strong>Total Amount:</strong> ₹${finalAmount.toLocaleString('en-IN')} (${paymentMethod})</p>
+      <p><strong>Shipping Address:</strong> ${shippingAddress.addressLine}, ${shippingAddress.city} - ${shippingAddress.pincode}</p>
+      <p>You can track the dispatch status directly in your account.</p>
+    `,
   });
 
   res.status(201).json({ success: true, order });
 });
 
+// =========================================================================
+// CUSTOMER & ADMIN WORKFLOWS
+// =========================================================================
 exports.getMyOrders = asyncHandler(async (req, res) => {
   const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
   res.json({ success: true, orders });
@@ -228,7 +291,7 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
     sendEmailSafe({
       to: order.user.email,
       subject: `Order ${order.orderNumber} Update: ${order.orderStatus}`,
-      html: `<p>Your order <strong>${order.orderNumber}</strong> is now <strong>${order.orderStatus}</strong>.${order.trackingNumber ? ` Tracking #: <strong>${order.trackingNumber}</strong>` : ''}</p>`,
+      html: `<p>Your order <strong>${order.orderNumber}</strong> is now <strong>${order.orderStatus}</strong>.${order.trackingNumber ? ` Tracking Number: <strong>${order.trackingNumber}</strong>` : ''}</p>`,
     });
   }
 
