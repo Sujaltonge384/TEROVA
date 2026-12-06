@@ -51,16 +51,11 @@ export default function Drawers() {
   const [authError, setAuthError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const handlePwaInstall = () => {
+ const APK_DOWNLOAD_URL = '/VerdantHide.apk';
+
+ const handleDownloadApk = () => {
     setIsProfileOpen(false);
-    const promptEvent = (window as any).deferredPrompt;
-    if (promptEvent) {
-      promptEvent.prompt();
-    } else {
-      alert(
-        'To install: tap your browser menu (⋮ on Android / Chrome or Share on Safari) and select "Install app" or "Add to Home screen".'
-      );
-    }
+    window.location.href = APK_DOWNLOAD_URL;
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -337,14 +332,14 @@ export default function Drawers() {
                     </Link>
                   )}
 
-                  {/* On-Demand PWA Web App Install Button */}
-                  <button
-                    type="button"
-                    onClick={handlePwaInstall}
-                    className="flex w-full items-center gap-3 rounded-xl border border-black/10 p-3.5 text-sm font-bold hover:bg-neutral-50 transition text-left"
-                  >
-                    <Download className="h-4 w-4 text-[#163C30]" /> Install Web App (PWA)
-                  </button>
+                  <a
+                 href={APK_DOWNLOAD_URL}
+                 download="VerdantHide.apk"
+                 onClick={() => setIsProfileOpen(false)}
+                 className="flex w-full items-center gap-3 rounded-xl border border-black/10 p-3.5 text-sm font-bold hover:bg-neutral-50 transition text-left"
+               >
+                 <Download className="h-4 w-4 text-[#163C30]" /> Download Android App (APK)
+               </a>
 
                   <button
                     onClick={logout}
@@ -439,16 +434,17 @@ export default function Drawers() {
                     </button>
                   </form>
 
-                  {/* PWA shortcut for guests */}
-                  <div className="pt-3 border-t border-black/10 mt-3">
-                    <button
-                      type="button"
-                      onClick={handlePwaInstall}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-black/10 py-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50 transition"
-                    >
-                      <Download className="h-3.5 w-3.5 text-[#163C30]" /> Install App on Home Screen
-                    </button>
-                  </div>
+                 {/* Download APK shortcut for guests */}
+                 <div className="pt-3 border-t border-black/10 mt-3">
+                 <a
+                   href={APK_DOWNLOAD_URL}
+                   download="VerdantHide.apk"
+                   onClick={() => setIsProfileOpen(false)}
+                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-black/10 py-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50 transition"
+                 >
+                   <Download className="h-3.5 w-3.5 text-[#163C30]" /> Download Android App (APK)
+                 </a>
+               </div>
                 </>
               )}
             </motion.div>
