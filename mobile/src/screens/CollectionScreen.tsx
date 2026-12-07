@@ -102,31 +102,47 @@ export default function CollectionScreen({ navigation, route }: any) {
         />
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillBar}>
-        {CATEGORIES.map((c) => (
-          <Pressable
-            key={c.id}
-            onPress={() => setCategory(c.id)}
-            style={[styles.pill, category === c.id && styles.pillDark]}
-          >
-            <Text style={[styles.pillText, category === c.id && { color: '#FFF' }]}>{c.label}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+      {/* Category Chips — Fixed height/flexShrink so never squished */}
+      <View style={styles.pillWrapper}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.pillScrollContent}
+        >
+          {CATEGORIES.map((c) => (
+            <Pressable
+              key={c.id}
+              onPress={() => setCategory(c.id)}
+              style={[styles.pill, category === c.id && styles.pillDark]}
+            >
+              <Text style={[styles.pillText, category === c.id && { color: '#FFF' }]}>
+                {c.label}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillBar}>
-        {MATERIALS.map((m) => (
-          <Pressable
-            key={m}
-            onPress={() => setMaterial(m)}
-            style={[styles.pill, material === m && styles.pillGreen]}
-          >
-            <Text style={[styles.pillText, material === m && { color: '#FFF' }]}>
-              {m === 'all' ? 'All Materials' : `${m.toUpperCase()} LEATHER`}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+      {/* Material Chips */}
+      <View style={styles.pillWrapper}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.pillScrollContent}
+        >
+          {MATERIALS.map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => setMaterial(m)}
+              style={[styles.pill, material === m && styles.pillGreen]}
+            >
+              <Text style={[styles.pillText, material === m && { color: '#FFF' }]}>
+                {m === 'all' ? 'All Materials' : `${m.toUpperCase()} LEATHER`}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
 
       <FlatList
         data={filtered}
@@ -151,6 +167,10 @@ export default function CollectionScreen({ navigation, route }: any) {
         }
         renderItem={({ item }) => {
           const v = item.variants?.[0];
+          const sellerLabel =
+            !item.vendorName || item.vendorName === 'Verdant Hide House'
+              ? 'TEROVA Atelier'
+              : item.vendorName;
           return (
             <Pressable
               onPress={() => navigation.navigate('ProductDetail', { slug: item.slug, product: item })}
@@ -168,7 +188,7 @@ export default function CollectionScreen({ navigation, route }: any) {
               </View>
               <View style={styles.cardBody}>
                 <Text numberOfLines={1} style={styles.seller}>
-                  {item.vendorName || 'TEROVA Atelier'}
+                  {sellerLabel}
                 </Text>
                 <Text numberOfLines={1} style={styles.name}>{item.name}</Text>
                 <Text numberOfLines={1} style={styles.mat}>{item.material}</Text>
@@ -196,11 +216,22 @@ const styles = StyleSheet.create({
   sortText: { fontSize: 11, fontWeight: '800', color: '#132617' },
   searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 99, paddingHorizontal: 14, paddingVertical: 9, gap: 8, marginBottom: 10 },
   searchInput: { flex: 1, fontSize: 13, color: '#16171A' },
-  pillBar: { maxHeight: 40, marginBottom: 8 },
-  pill: { backgroundColor: '#FFF', borderRadius: 99, paddingHorizontal: 14, paddingVertical: 7, marginRight: 8, borderWidth: 1, borderColor: '#E5E2DA', justifyContent: 'center' },
+  pillWrapper: { flexShrink: 0, flexGrow: 0, marginBottom: 10 },
+  pillScrollContent: { alignItems: 'center', paddingVertical: 2 },
+  pill: {
+    backgroundColor: '#FFF',
+    borderRadius: 99,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#E5E2DA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pillDark: { backgroundColor: '#16171A', borderColor: '#16171A' },
   pillGreen: { backgroundColor: '#132617', borderColor: '#132617' },
-  pillText: { fontSize: 11, fontWeight: '800', color: '#333' },
+  pillText: { fontSize: 12, lineHeight: 16, fontWeight: '800', color: '#333', includeFontPadding: false },
   card: { width: CARD_W, backgroundColor: '#FFF', borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: '#ECE9E0' },
   imgWrap: { height: 150, alignItems: 'center', justifyContent: 'center', padding: 10, position: 'relative' },
   img: { width: '85%', height: 115 },

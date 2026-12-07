@@ -363,7 +363,7 @@ export default function CheckoutPage() {
                       required
                       value={address.fullName}
                       onChange={(e) => setAddress({ ...address, fullName: e.target.value })}
-                      placeholder="e.g. Sujal Tonge"
+                      placeholder="e.g. Aarav Sharma"
                       className="mt-1 w-full rounded-xl border border-black/15 px-4 py-2.5 text-sm outline-none focus:border-black"
                     />
                   </div>

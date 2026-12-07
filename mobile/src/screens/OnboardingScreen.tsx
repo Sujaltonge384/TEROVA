@@ -295,7 +295,7 @@ export default function OnboardingScreen({ navigation }: any) {
                     <TextInput
                       value={name}
                       onChangeText={setName}
-                      placeholder="e.g. Sujal Tonge"
+                      placeholder="e.g. Aarav Sharma"
                       placeholderTextColor="#737373"
                       style={styles.textInput}
                     />
@@ -433,3 +433,5 @@ const styles = StyleSheet.create({
   s4Footer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, marginTop: 6 },
   legalText: { flex: 1, fontSize: 11, color: '#777', lineHeight: 16 },
 });
+
+

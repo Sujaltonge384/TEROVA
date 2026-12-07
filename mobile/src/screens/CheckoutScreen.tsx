@@ -217,7 +217,7 @@ export default function CheckoutScreen({ navigation }: any) {
           <TextInput
             value={address.fullName}
             onChangeText={(t) => setAddress({ ...address, fullName: t })}
-            placeholder="e.g. Sujal Tonge"
+            placeholder="e.g. Aarav Sharma"
             placeholderTextColor="#737373"
             style={styles.input}
           />

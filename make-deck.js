@@ -5,7 +5,7 @@ const PptxGenJS = PptxGenRaw.default || PptxGenRaw;
 const pres = new PptxGenJS();
 pres.layout = 'LAYOUT_WIDE'; // 13.333 x 7.5 inches
 pres.title = 'Plant-Based Leather D2C E-Commerce Platform — 12-Pager Business Deck';
-pres.author = 'Sujal Tonge';
+pres.author = 'Aarav Sharma';
 
 // Brand & PRD Palette
 const C = {
@@ -146,7 +146,7 @@ function addCard(slide, x, y, w, h, heading, bullets, opts = {}) {
 
   // Info Badges
   const meta = [
-    ['PREPARED BY', 'Sujal Tonge'],
+    ['PREPARED BY', 'Aarav Sharma'],
     ['WORKING DEMO TITLE', 'TEROVA (Pending Final Brand)'],
     ['MANDATED STACK', 'Next.js • Node/Express • MongoDB'],
     ['TARGET LAUNCH MARKET', 'India-First (INR)'],

@@ -105,7 +105,7 @@ export default function ProfileScreen({ navigation }: any) {
               <TextInput
                 value={name}
                 onChangeText={setName}
-                placeholder="e.g. Sujal Tonge"
+                placeholder="e.g. Aarav Sharma"
                 placeholderTextColor="#737373"
                 style={styles.input}
               />
