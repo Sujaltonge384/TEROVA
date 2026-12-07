@@ -168,7 +168,7 @@ export default function CheckoutPage() {
         key: rzpKey,
         amount: payOrder.amount, // in paise
         currency: payOrder.currency || 'INR',
-        name: 'Verdant Hide Atelier',
+        name: 'TEROVA Atelier',
         description: 'Plant-Based Bio-Leather Carry Order',
         image: '/icon.svg',
         order_id: payOrder.razorpayOrderId,

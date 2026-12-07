@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const storeConfigSchema = new mongoose.Schema(
   {
     brandName: { type: String, default: 'Verdant Hide' },
-    supportEmail: { type: String, default: 'support@verdanthide.com' },
+    supportEmail: { type: String, default: 'support@terova.in' },
     supportPhone: { type: String, default: '+91 98765 43210' },
     grievanceOfficer: { type: String, default: 'Compliance Desk — Verdant Hide' },
     freeShippingThreshold: { type: Number, default: 999 },

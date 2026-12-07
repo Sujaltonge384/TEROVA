@@ -94,7 +94,7 @@ exports.getOverview = asyncHandler(async (req, res) => {
 
       // Vendor Payout Ledger
       const vKey = item.vendor ? item.vendor.toString() : 'house';
-      const vName = item.vendorName || 'Verdant Hide House';
+      const vName = item.vendorName || 'TEROVA Atelier';
       const commRate = item.vendor ? (vendorCommissionMap[vKey] ?? 15) : 0;
       const commAmt = Math.round((lineTotal * commRate) / 100);
       totalPlatformCommission += commAmt;

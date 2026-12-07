@@ -78,19 +78,14 @@ export default function Navbar({
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
 
-            <Link href="/" className="flex items-center gap-2 group">
-              <div
-                className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full transition-colors duration-300 ${
-                  transparentMode && isDarkTheme
-                    ? 'bg-[#F5F2EB] text-[#16171A]'
-                    : 'bg-[#16171A] text-[#F5F2EB]'
+           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
+              <img
+                src="/images/terova-logo.png"
+                alt="TEROVA"
+                className={`h-11 sm:h-13 md:h-14 w-auto object-contain transition-all duration-300 ${
+                  transparentMode && isDarkTheme ? 'brightness-0 invert' : ''
                 }`}
-              >
-                <Leaf className="h-4 w-4 transition-transform group-hover:rotate-12" />
-              </div>
-              <span className="text-sm sm:text-base md:text-lg font-extrabold tracking-wider uppercase">
-                Verdant Hide
-              </span>
+              />
             </Link>
           </div>
 

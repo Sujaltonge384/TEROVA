@@ -1240,7 +1240,7 @@ export default function AdminDashboard() {
                                   : p.approvalStatus || 'Live'}
                               </span>
                               <span className="text-[11px] text-neutral-500 font-bold">
-                                Seller: {p.vendorName || 'Verdant Hide House'}
+                                Seller: {p.vendorName || 'TEROVA Atelier'}
                               </span>
                             </div>
                             <h3 className="mt-1 text-base font-extrabold truncate">{p.name}</h3>
@@ -1333,7 +1333,7 @@ export default function AdminDashboard() {
                                 <p className="font-bold">{p.name}</p>
                                 <p className="text-xs text-neutral-500">{v.colorName}</p>
                               </td>
-                              <td className="text-xs">{p.vendorName || 'Verdant Hide House'}</td>
+                              <td className="text-xs">{p.vendorName || 'TEROVA Atelier'}</td>
                               <td>
                                 <span
                                   className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${

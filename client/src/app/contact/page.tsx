@@ -51,7 +51,7 @@ export default function ContactPage() {
               <h2 className="flex items-center gap-2 font-extrabold text-base">
                 <Mail className="h-4 w-4 text-[#5A6344]" /> Customer Care
               </h2>
-              <p className="text-neutral-600">Email: support@verdanthide.com</p>
+              <p className="text-neutral-600">Email: support@terova.in</p>
               <p className="text-neutral-600">Hours: Mon–Sat, 10:00 AM – 6:30 PM IST</p>
               <p className="text-xs text-neutral-500">
                 Acknowledgement within 48 hours; resolution within 30 days under Consumer Protection (E-Commerce) Rules, 2020.
@@ -62,9 +62,9 @@ export default function ContactPage() {
               <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#D4AF37]">
                 <ShieldCheck className="h-4 w-4" /> Legal Entity &amp; Grievance Officer
               </h2>
-              <p><strong>Seller Entity:</strong> Verdant Hide Atelier *(Update registered legal entity before go-live)*</p>
+              <p><strong>Seller Entity:</strong> TEROVA Atelier *(Update registered legal entity before go-live)*</p>
               <p><strong>Grievance Officer:</strong> Compliance Officer, Verdant Hide</p>
-              <p><strong>Grievance Email:</strong> grievance@verdanthide.com</p>
+              <p><strong>Grievance Email:</strong> grievance@terova.in</p>
               <p><strong>Registered Office:</strong> [Registered Business Address, India]</p>
             </div>
           </div>

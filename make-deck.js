@@ -147,7 +147,7 @@ function addCard(slide, x, y, w, h, heading, bullets, opts = {}) {
   // Info Badges
   const meta = [
     ['PREPARED BY', 'Sujal Tonge'],
-    ['WORKING DEMO TITLE', 'Verdant Hide (Pending Final Brand)'],
+    ['WORKING DEMO TITLE', 'TEROVA (Pending Final Brand)'],
     ['MANDATED STACK', 'Next.js • Node/Express • MongoDB'],
     ['TARGET LAUNCH MARKET', 'India-First (INR)'],
   ];

@@ -16,13 +16,17 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: 'Verdant Hide — Plant-Based Leather Carry',
-  description: 'Botanical cactus, apple, and pineapple bio-leather bags & accessories.',
+  title: 'TEROVA — Luxury · Conscious · Timeless',
+  description: 'Plant-based botanical bio-leather bags & accessories.',
   manifest: '/manifest.webmanifest',
+  icons: {
+    icon: '/icons/icon-192.png',
+    apple: '/icons/icon-192.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Verdant Hide',
+    title: 'TEROVA',
   },
 };
 

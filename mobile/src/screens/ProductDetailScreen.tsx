@@ -41,7 +41,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
           <Text style={styles.material}>{product.material}</Text>
           <Text style={styles.title}>{v?.variantTitle || product.name}</Text>
           <Text style={styles.seller}>
-            Sold &amp; Fulfilled by <Text style={{ color: '#16171A', fontWeight: '800' }}>{product.vendorName || 'Verdant Hide House'}</Text>
+            Sold &amp; Fulfilled by <Text style={{ color: '#16171A', fontWeight: '800' }}>{product.vendorName || 'TEROVA Atelier'}</Text>
           </Text>
 
           <View style={styles.priceRow}>

@@ -27,7 +27,7 @@ export const FALLBACK_PRODUCTS = [
     price: 5499,
     rating: 4.9,
     reviewCount: 342,
-    vendorName: 'Verdant Hide House',
+    vendorName: 'TEROVA Atelier',
     specs: ['Fits 16" Laptop', 'Water-Resistant Exterior', '22L Capacity'],
     variants: [
       {
@@ -64,7 +64,7 @@ export const FALLBACK_PRODUCTS = [
     price: 7999,
     rating: 4.9,
     reviewCount: 218,
-    vendorName: 'Verdant Hide House',
+    vendorName: 'TEROVA Atelier',
     specs: ['42L Cabin Size', 'Organic Cotton Lining', 'Detachable Strap'],
     variants: [
       {
@@ -91,7 +91,7 @@ export const FALLBACK_PRODUCTS = [
     price: 2199,
     rating: 5.0,
     reviewCount: 410,
-    vendorName: 'Verdant Hide House',
+    vendorName: 'TEROVA Atelier',
     specs: ['RFID Protected', '6 Card Slots', 'Ultra-Slim 1.2cm'],
     variants: [
       {

@@ -54,7 +54,7 @@ function CollectionContent() {
     : [...CATEGORIES, { id: 'accessories', label: 'Accessories' }];
 
   const vendorNames = Array.from(
-    new Set(items.map((p) => p.vendorName || 'Verdant Hide House'))
+    new Set(items.map((p) => p.vendorName || 'TEROVA Atelier'))
   ) as string[];
 
   const resetFilters = () => {
@@ -75,7 +75,7 @@ function CollectionContent() {
     .filter((p) =>
       vendorFilter === 'all'
         ? true
-        : (p.vendorName || 'Verdant Hide House') === vendorFilter
+        : (p.vendorName || 'TEROVA Atelier') === vendorFilter
     )
     .filter((p) => {
       if (!inStockOnly) return true;
@@ -280,7 +280,7 @@ function CollectionContent() {
                     <p className="text-[11px] font-semibold text-neutral-500">
                       Sold by{' '}
                       <strong className="text-black">
-                        {product.vendorName || 'Verdant Hide House'}
+                        {product.vendorName || 'TEROVA Atelier'}
                       </strong>
                     </p>
 

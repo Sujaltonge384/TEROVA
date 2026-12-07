@@ -43,7 +43,7 @@ const orderSchema = new mongoose.Schema(
     couponCode: { type: String, default: '' },
     discountAmount: { type: Number, default: 0 },
     vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    vendorName: { type: String, default: 'Verdant Hide House' },
+    vendorName: { type: String, default: 'TEROVA Atelier' },
     itemStatus: {
   type: String,
   enum: ['Placed', 'Processing', 'Ready to Ship', 'Shipped', 'Delivered', 'Cancelled'],

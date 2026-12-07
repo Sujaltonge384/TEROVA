@@ -3,14 +3,14 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Verdant Hide — Plant-Based Leather',
-    short_name: 'Verdant Hide',
+    name: 'TEROVA — Luxury · Conscious · Timeless',
+    short_name: 'TEROVA',
     description: 'Cruelty-free botanical leather bags & everyday carry accessories.',
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',
     background_color: '#F6F4EF',
-    theme_color: '#16171A',
+    theme_color: '#132617',
     scope: '/',
     icons: [
       {

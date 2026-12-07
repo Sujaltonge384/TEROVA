@@ -234,7 +234,7 @@ function ProductDetailContent() {
                   <div className="flex items-start gap-3">
                     <ShieldCheck className="h-6 w-6 text-[#5A6344] shrink-0" />
                     <p>
-                      Every Verdant Hide piece includes a 5-year hardware & stitching
+                      Every TEROVA piece includes a 5-year hardware & stitching
                       warranty plus free pan-India express shipping.
                     </p>
                   </div>

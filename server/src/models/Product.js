@@ -60,7 +60,7 @@ const productSchema = new mongoose.Schema(
     hardware: { type: String, default: 'Brushed zinc-alloy brass finish & recycled zippers' },
     },
     vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    vendorName: { type: String, default: 'Verdant Hide House' },
+    vendorName: { type: String, default: 'TEROVA Atelier' },
     approvalStatus: {
     type: String,
     enum: ['pending', 'approved', 'rejected'],

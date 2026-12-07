@@ -48,46 +48,26 @@ export default function Preloader({ onComplete }: { onComplete: () => void }) {
           transition={{ duration: 0.4 }}
           className="relative z-10 flex h-full flex-col items-center justify-center text-[#F5F2EB]"
         >
-          {/* Animated Botanical Leaf SVG */}
-          <svg
-            width="68"
-            height="68"
-            viewBox="0 0 64 64"
-            fill="none"
-            className="mb-6"
-          >
-            <motion.path
-              d="M12 52C12 28 28 12 52 12C52 36 36 52 12 52Z"
-              stroke="#D4AF37"
-              strokeWidth="2"
-              strokeLinecap="round"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: 1.1, ease: 'easeInOut' }}
-            />
-            <motion.path
-              d="M12 52L44 20"
-              stroke="#F5F2EB"
-              strokeWidth="1.5"
-              strokeDasharray="4 4"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: 1, delay: 0.3 }}
-            />
-          </svg>
+          <motion.img
+            src="/images/terova-icon.png"
+            alt="TEROVA"
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.6 }}
+            className="mb-6 h-20 w-20 rounded-2xl object-contain shadow-2xl border border-[#D4AF37]/30"
+          />
 
           <motion.h2
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-2xl font-bold tracking-[0.35em] uppercase"
+            className="text-3xl font-bold tracking-[0.4em] uppercase"
           >
-            VERDANT HIDE
+            TEROVA
           </motion.h2>
 
-          <p className="mt-2 text-xs uppercase tracking-[0.25em] text-neutral-400">
-            100% Plant-Based Leather
+          <p className="mt-2.5 text-[11px] uppercase tracking-[0.28em] text-[#D4AF37]">
+            Luxury · Conscious · Timeless
           </p>
-
           <div className="mt-8 flex items-center gap-4">
             <div className="h-[2px] w-40 overflow-hidden bg-white/15">
               <motion.div

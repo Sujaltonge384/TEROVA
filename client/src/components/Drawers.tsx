@@ -438,7 +438,7 @@ export default function Drawers() {
                  <div className="pt-3 border-t border-black/10 mt-3">
                  <a
                    href={APK_DOWNLOAD_URL}
-                   download="VerdantHide.apk"
+                   download="TEROVA.apk"
                    onClick={() => setIsProfileOpen(false)}
                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-black/10 py-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50 transition"
                  >

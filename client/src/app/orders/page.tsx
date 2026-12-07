@@ -114,7 +114,7 @@ export default function MyOrdersPage() {
                         <p className="text-xs text-neutral-500">
                           {item.colorName} × {item.quantity} · Sold by{' '}
                           <strong className="text-black">
-                            {item.vendorName || 'Verdant Hide House'}
+                            {item.vendorName || 'TEROVA Atelier'}
                           </strong>
                         </p>
                         {item.trackingNumber && (

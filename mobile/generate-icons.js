@@ -51,6 +51,6 @@ async function run() {
   await sharp(Buffer.from(monoSvg)).png().toFile(out('android-icon-monochrome.png'));
   await sharp(Buffer.from(splashSvg)).png().toFile(out('splash-icon.png'));
   await sharp(Buffer.from(iconSvg)).resize(48, 48).png().toFile(out('favicon.png'));
-  console.log('✅ Generated all branded Verdant Hide icons & splash screen!');
+  console.log('✅ Generated all branded TEROVA icons & splash screen!');
 }
 run();

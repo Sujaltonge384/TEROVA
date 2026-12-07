@@ -184,7 +184,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
     verifiedItems.push({
       product: product._id,
       vendor: product.vendor || null,
-      vendorName: product.vendorName || 'Verdant Hide House',
+      vendorName: product.vendorName || 'TEROVA Atelier',
       itemStatus: 'Placed',
       name: product.name,
       colorName: variant.colorName,

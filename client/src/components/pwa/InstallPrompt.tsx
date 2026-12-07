@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Download, X, Share, PlusSquare, Sparkles, Leaf, CheckCircle2, ShieldAlert } from 'lucide-react';
 
 // 👇 PASTE YOUR GITHUB RELEASE OR EXPO DIRECT APK URL HERE 👇
- const APK_DOWNLOAD_URL = '/VerdantHide.apk';
+ const APK_DOWNLOAD_URL = '/TEROVA.apk';
 
 export default function InstallPrompt() {
   const [isIOS, setIsIOS] = useState(false);
@@ -74,7 +74,7 @@ export default function InstallPrompt() {
                   <Sparkles className="h-3 w-3 text-[#D4AF37]" />
                 </div>
 
-                <h4 className="text-sm font-black text-white">Get Verdant Hide on Android</h4>
+                <h4 className="text-sm font-black text-white">Get TEROVA on Android</h4>
 
                 <p className="mt-0.5 text-xs text-neutral-400 leading-snug">
                   Faster 60fps shopping, instant order tracking &amp; exclusive app offers.
@@ -87,7 +87,7 @@ export default function InstallPrompt() {
              <div className="mt-3.5 flex items-center gap-2">
                <a
                  href={APK_DOWNLOAD_URL}
-                 download="VerdantHide.apk"
+                 download="TEROVA.apk"
                  onClick={() => setShowGuideModal(true)}
                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#D4AF37] py-2.5 px-4 text-xs font-black uppercase tracking-wider text-[#16171A] transition hover:bg-[#e4be4a] active:scale-95 shadow-md"
                >

@@ -534,7 +534,7 @@ async function seed() {
 
   await User.create({
     name: 'Verdant Admin',
-    email: 'admin@verdanthide.com',
+    email: 'admin@terova.in',
     password: 'Admin@123',
     role: 'admin',
   });

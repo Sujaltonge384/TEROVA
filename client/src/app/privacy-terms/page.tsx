@@ -12,7 +12,7 @@ export default function PrivacyTermsPage() {
         <section className="rounded-3xl bg-white p-6 md:p-8 space-y-3 text-sm leading-relaxed text-neutral-700">
           <h2 className="text-lg font-extrabold text-black">Privacy Notice (DPDP Act, 2023 Alignment)</h2>
           <p><strong>Data Collected:</strong> We collect only the personal data strictly required to fulfil your order and manage your account (name, email, mobile number, shipping address, and order records). We never store raw card numbers or CVVs.</p>
-          <p><strong>Consent &amp; Marketing:</strong> Marketing newsletters are strictly opt-in and never bundled with checkout consent. You may request data access, correction, or account deletion anytime via our Grievance Officer at grievance@verdanthide.com.</p>
+          <p><strong>Consent &amp; Marketing:</strong> Marketing newsletters are strictly opt-in and never bundled with checkout consent. You may request data access, correction, or account deletion anytime via our Grievance Officer at grievance@terova.in.</p>
         </section>
 
         <section className="rounded-3xl bg-white p-6 md:p-8 space-y-3 text-sm leading-relaxed text-neutral-700">

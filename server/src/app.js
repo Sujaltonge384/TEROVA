@@ -78,7 +78,7 @@ app.use(
 
 // Health & Root Endpoints
 app.get('/', (req, res) =>
-  res.json({ success: true, message: 'Verdant Hide API is live' })
+  res.json({ success: true, message: 'TEROVA API is live' })
 );
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 

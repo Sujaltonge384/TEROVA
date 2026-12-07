@@ -30,13 +30,9 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-12 md:grid-cols-12 pb-16 border-b border-white/10">
           {/* Brand Column */}
           <div className="md:col-span-4 space-y-5">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5F2EB] text-[#16171A]">
-                <Leaf className="h-4 w-4" />
-              </div>
-              <span className="text-lg font-extrabold tracking-wider uppercase">
-                Verdant Hide
-              </span>
+            <Link href="/" className="inline-flex items-center gap-3">
+              <img src="/images/terova-icon-2.png" alt="TEROVA" className="h-20 w-20 rounded-lg object-contain" />
+              <span className="text-xl font-extrabold tracking-[0.25em] uppercase">TEROVA</span>
             </Link>
             <p className="max-w-sm text-sm leading-relaxed text-neutral-400">
               Architectural carry goods crafted with plant-derived bio-leather exteriors (cactus, apple, pineapple & corn composites) paired with organic cotton linings and brass-finish hardware.
@@ -151,7 +147,7 @@ export default function Footer() {
 
         {/* Bottom Copyright Bar */}
         <div className="mt-8 flex flex-col gap-4 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {year} Verdant Hide Atelier. All rights reserved.</p>
+          <p>© {year} TEROVA Atelier. All rights reserved.</p>
           <div className="flex gap-6">
             <span>Pan-India Express Shipping</span>
             <span>·</span>
