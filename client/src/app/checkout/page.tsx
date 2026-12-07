@@ -14,6 +14,7 @@ import {
   X,
   MapPin,
   ShieldCheck,
+  Check,
 } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
@@ -163,6 +164,13 @@ export default function CheckoutPage() {
         await finalizeOrder('CARD', { sandbox: true, razorpay_order_id: payOrder.razorpayOrderId });
         return;
       }
+
+      if (!agreedToPolicy) {
+  const msg = 'Please accept the Terms of Sale, Privacy Notice, and Return Policy before proceeding.';
+  setError(msg);
+  showToast(msg, 'error');
+  return;
+}
 
       const options = {
         key: rzpKey,
@@ -477,28 +485,36 @@ export default function CheckoutPage() {
               </section>
 
               {/* Legal Policy Consent */}
-              <label className="flex items-start gap-2.5 text-xs text-neutral-600 cursor-pointer">
-                <input
-                  id="chk-policy"
-                  name="agreedToPolicy"
-                  type="checkbox"
-                  checked={agreedToPolicy}
-                  onChange={(e) => setAgreedToPolicy(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <span>
-                  I agree to the{' '}
-                  <Link href="/privacy-terms" className="underline font-semibold text-black">
-                    Terms of Sale &amp; Privacy Notice
-                  </Link>{' '}
-                  and{' '}
-                  <Link href="/shipping-returns" className="underline font-semibold text-black">
-                    Shipping &amp; 14-Day Return Policy
-                  </Link>
-                  .
-                </span>
-              </label>
-
+              <label className="flex items-start gap-3 text-xs text-neutral-600 cursor-pointer select-none">
+  <input
+    id="chk-policy"
+    name="agreedToPolicy"
+    type="checkbox"
+    checked={agreedToPolicy}
+    onChange={(e) => setAgreedToPolicy(e.target.checked)}
+    className="sr-only"
+  />
+  <span
+    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition ${
+      agreedToPolicy
+        ? 'border-[#132617] bg-[#132617] text-white'
+        : 'border-black/30 bg-white text-transparent'
+    }`}
+  >
+    <Check className="h-3.5 w-3.5 stroke-[3]" />
+  </span>
+  <span>
+    I agree to the{' '}
+    <Link href="/privacy-terms" className="underline font-semibold text-black">
+      Terms of Sale &amp; Privacy Notice
+    </Link>{' '}
+    and{' '}
+    <Link href="/shipping-returns" className="underline font-semibold text-black">
+      Shipping &amp; 14-Day Return Policy
+    </Link>
+    . <strong className="text-rose-600">*</strong>
+  </span>
+</label>
               <button
                 type="submit"
                 disabled={placing}

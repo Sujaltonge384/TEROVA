@@ -27,7 +27,7 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#163C30',
+        tabBarActiveTintColor: '#132617',
         tabBarInactiveTintColor: '#888',
         tabBarStyle: { height: 62, paddingBottom: 8, paddingTop: 6 },
       }}
@@ -76,7 +76,7 @@ export default function AppNavigator() {
 
   if (!initialRoute) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#16171A', justifyContent: 'center', alignItems: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: '#132617', justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color="#D4AF37" />
       </View>
     );

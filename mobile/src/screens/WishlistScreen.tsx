@@ -9,7 +9,7 @@ export default function WishlistScreen() {
   const { wishlist, addToCart, toggleWishlist } = useStore();
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <Text style={styles.heading}>Saved Wishlist</Text>
       {wishlist.length === 0 ? (
         <View style={styles.empty}>
@@ -27,7 +27,7 @@ export default function WishlistScreen() {
                 <Image source={getProductImage(v?.imageUrl || item.image)} style={styles.img} resizeMode="contain" />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name}>{item.name}</Text>
-                  <Text style={styles.price}>₹{item.price.toLocaleString('en-IN')}</Text>
+                  <Text style={styles.price}>₹{Number(item.price || 0).toLocaleString('en-IN')}</Text>
                 </View>
                 <Pressable onPress={() => addToCart(item, v)} style={styles.btn}>
                   <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>Move to Bag</Text>
@@ -45,12 +45,12 @@ export default function WishlistScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F4EF', padding: 16 },
-  heading: { fontSize: 26, fontWeight: '900', marginBottom: 14 },
+  container: { flex: 1, backgroundColor: '#F7F5EE', padding: 16 },
+  heading: { fontSize: 26, fontWeight: '900', marginBottom: 14, color: '#132617' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 18, padding: 12, gap: 12 },
-  img: { width: 58, height: 58, backgroundColor: '#F6F4EF', borderRadius: 12 },
-  name: { fontWeight: '800', fontSize: 14 },
-  price: { fontWeight: '900', fontSize: 13, marginTop: 2 },
-  btn: { backgroundColor: '#16171A', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99 },
+  img: { width: 58, height: 58, backgroundColor: '#F7F5EE', borderRadius: 12 },
+  name: { fontWeight: '800', fontSize: 14, color: '#132617' },
+  price: { fontWeight: '900', fontSize: 13, marginTop: 2, color: '#132617' },
+  btn: { backgroundColor: '#132617', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99 },
 });

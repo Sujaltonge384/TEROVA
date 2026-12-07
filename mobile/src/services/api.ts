@@ -7,7 +7,7 @@ export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = await AsyncStorage.getItem('vh_token');
+  const token = await AsyncStorage.getItem('terova_token');
 
   const res = await fetch(`${API_BASE}${endpoint}`, {
     ...options,

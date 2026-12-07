@@ -51,7 +51,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    const token = await AsyncStorage.getItem('vh_token');
+    const token = await AsyncStorage.getItem('terova_token');
     if (!token) {
       setAuthLoading(false);
       return;
@@ -82,7 +82,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setCart(mapped);
       }
     } catch {
-      await AsyncStorage.removeItem('vh_token');
+      await AsyncStorage.removeItem('terova_token');
       setUser(null);
     } finally {
       setAuthLoading(false);
@@ -92,8 +92,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       const [cRaw, wRaw] = await Promise.all([
-        AsyncStorage.getItem('vh_cart'),
-        AsyncStorage.getItem('vh_wishlist'),
+        AsyncStorage.getItem('terova_cart'),
+        AsyncStorage.getItem('terova_wishlist'),
       ]);
       if (cRaw) setCart(JSON.parse(cRaw));
       if (wRaw) setWishlist(JSON.parse(wRaw));
@@ -102,11 +102,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   useEffect(() => {
-    AsyncStorage.setItem('vh_cart', JSON.stringify(cart));
+    AsyncStorage.setItem('terova_cart', JSON.stringify(cart));
   }, [cart]);
 
   useEffect(() => {
-    AsyncStorage.setItem('vh_wishlist', JSON.stringify(wishlist));
+    AsyncStorage.setItem('terova_wishlist', JSON.stringify(wishlist));
   }, [wishlist]);
 
   const login = async (email: string, password: string) => {
@@ -114,7 +114,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    await AsyncStorage.setItem('vh_token', res.token);
+    await AsyncStorage.setItem('terova_token', res.token);
     setUser(res.user);
     showToast(`Welcome back, ${res.user.name}!`, 'success');
     refreshUser();
@@ -125,13 +125,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
     });
-    await AsyncStorage.setItem('vh_token', res.token);
+    await AsyncStorage.setItem('terova_token', res.token);
     setUser(res.user);
-    showToast(`Account created! Welcome, ${res.user.name}`, 'success');
+    showToast(`Welcome to TEROVA, ${res.user.name}!`, 'success');
   };
 
   const logout = async () => {
-    await AsyncStorage.removeItem('vh_token');
+    await AsyncStorage.removeItem('terova_token');
     setUser(null);
     showToast('Signed out cleanly.', 'info');
   };
@@ -202,9 +202,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeFromCart = (productId: string, variantId: string) => {
-    setCart((prev) =>
-      prev.filter((i) => !(i.productId === productId && i.variantId === variantId))
-    );
+    setCart((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
     if (user && isMongoId(productId) && isMongoId(variantId)) {
       apiFetch('/user/cart', {
         method: 'POST',
@@ -287,7 +285,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 6,
   },
-  toastOk: { backgroundColor: '#16171A', borderWidth: 1, borderColor: '#D4AF37' },
+  toastOk: { backgroundColor: '#132617', borderWidth: 1, borderColor: '#D4AF37' },
   toastErr: { backgroundColor: '#DC2626' },
-  toastText: { color: '#F5F2EB', fontSize: 12, fontWeight: '700' },
+  toastText: { color: '#F7F5EE', fontSize: 12, fontWeight: '700' },
 });

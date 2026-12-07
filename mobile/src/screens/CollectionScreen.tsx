@@ -10,6 +10,7 @@ import {
   StyleSheet,
   ScrollView,
   Dimensions,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Heart, ShoppingBag, ArrowUpDown } from 'lucide-react-native';
@@ -31,24 +32,32 @@ const MATERIALS = ['all', 'cactus', 'apple', 'pineapple', 'corn'];
 
 export default function CollectionScreen({ navigation, route }: any) {
   const [items, setItems] = useState<any[]>(FALLBACK_PRODUCTS);
-  const [category, setCategory] = useState(route.params?.category || 'all');
-  const [material, setMaterial] = useState(route.params?.material || 'all');
+  const [category, setCategory] = useState(route?.params?.category || 'all');
+  const [material, setMaterial] = useState(route?.params?.material || 'all');
   const [sortBy, setSortBy] = useState<'featured' | 'asc' | 'desc'>('featured');
   const [query, setQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   const { addToCart, toggleWishlist, isInWishlist } = useStore();
 
   useEffect(() => {
-    if (route.params?.category) setCategory(route.params.category);
-    if (route.params?.material) setMaterial(route.params.material);
-  }, [route.params]);
+    if (route?.params?.category) setCategory(route.params.category);
+    if (route?.params?.material) setMaterial(route.params.material);
+  }, [route?.params]);
+
+  const loadProducts = async () => {
+    try {
+      const res = await apiFetch<{ products: any[] }>('/products');
+      if (res.products?.length) setItems(res.products);
+    } catch {
+      // Keep fallback
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
-    apiFetch<{ products: any[] }>('/products')
-      .then((res) => {
-        if (res.products?.length) setItems(res.products);
-      })
-      .catch(() => {});
+    loadProducts();
   }, []);
 
   const cycleSort = () => {
@@ -75,7 +84,7 @@ export default function CollectionScreen({ navigation, route }: any) {
       <View style={styles.topRow}>
         <Text style={styles.heading}>The Collection</Text>
         <Pressable onPress={cycleSort} style={styles.sortBtn}>
-          <ArrowUpDown size={13} color="#16171A" />
+          <ArrowUpDown size={13} color="#132617" />
           <Text style={styles.sortText}>
             {sortBy === 'featured' ? 'Featured' : sortBy === 'asc' ? '₹ Low→High' : '₹ High→Low'}
           </Text>
@@ -88,11 +97,11 @@ export default function CollectionScreen({ navigation, route }: any) {
           value={query}
           onChangeText={setQuery}
           placeholder="Search backpacks, cactus leather, wallets..."
+          placeholderTextColor="#737373"
           style={styles.searchInput}
         />
       </View>
 
-      {/* Category Chips */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillBar}>
         {CATEGORIES.map((c) => (
           <Pressable
@@ -105,7 +114,6 @@ export default function CollectionScreen({ navigation, route }: any) {
         ))}
       </ScrollView>
 
-      {/* Material Chips */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillBar}>
         {MATERIALS.map((m) => (
           <Pressable
@@ -124,6 +132,16 @@ export default function CollectionScreen({ navigation, route }: any) {
         data={filtered}
         numColumns={2}
         keyExtractor={(item) => item._id}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadProducts();
+            }}
+            tintColor="#132617"
+          />
+        }
         columnWrapperStyle={{ justifyContent: 'space-between', marginBottom: 12 }}
         contentContainerStyle={{ paddingBottom: 24, paddingTop: 4 }}
         ListEmptyComponent={
@@ -150,12 +168,12 @@ export default function CollectionScreen({ navigation, route }: any) {
               </View>
               <View style={styles.cardBody}>
                 <Text numberOfLines={1} style={styles.seller}>
-                  {item.vendorName || 'Verdant Hide'}
+                  {item.vendorName || 'TEROVA Atelier'}
                 </Text>
                 <Text numberOfLines={1} style={styles.name}>{item.name}</Text>
                 <Text numberOfLines={1} style={styles.mat}>{item.material}</Text>
                 <View style={styles.cardBottom}>
-                  <Text style={styles.price}>₹{item.price.toLocaleString('en-IN')}</Text>
+                  <Text style={styles.price}>₹{Number(item.price || 0).toLocaleString('en-IN')}</Text>
                   <Pressable onPress={() => addToCart(item, v)} style={styles.addSmall}>
                     <ShoppingBag size={12} color="#FFF" />
                     <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '800' }}>Add</Text>
@@ -171,17 +189,17 @@ export default function CollectionScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F4EF', paddingHorizontal: 14 },
+  container: { flex: 1, backgroundColor: '#F7F5EE', paddingHorizontal: 14 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 10 },
-  heading: { fontSize: 24, fontWeight: '900', color: '#16171A' },
+  heading: { fontSize: 24, fontWeight: '900', color: '#132617' },
   sortBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FFF', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: '#E5E2DA' },
-  sortText: { fontSize: 11, fontWeight: '800' },
+  sortText: { fontSize: 11, fontWeight: '800', color: '#132617' },
   searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 99, paddingHorizontal: 14, paddingVertical: 9, gap: 8, marginBottom: 10 },
-  searchInput: { flex: 1, fontSize: 13 },
+  searchInput: { flex: 1, fontSize: 13, color: '#16171A' },
   pillBar: { maxHeight: 40, marginBottom: 8 },
   pill: { backgroundColor: '#FFF', borderRadius: 99, paddingHorizontal: 14, paddingVertical: 7, marginRight: 8, borderWidth: 1, borderColor: '#E5E2DA', justifyContent: 'center' },
   pillDark: { backgroundColor: '#16171A', borderColor: '#16171A' },
-  pillGreen: { backgroundColor: '#163C30', borderColor: '#163C30' },
+  pillGreen: { backgroundColor: '#132617', borderColor: '#132617' },
   pillText: { fontSize: 11, fontWeight: '800', color: '#333' },
   card: { width: CARD_W, backgroundColor: '#FFF', borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: '#ECE9E0' },
   imgWrap: { height: 150, alignItems: 'center', justifyContent: 'center', padding: 10, position: 'relative' },
@@ -193,5 +211,5 @@ const styles = StyleSheet.create({
   mat: { fontSize: 10, fontWeight: '700', color: '#5A6344' },
   cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   price: { fontSize: 15, fontWeight: '900', color: '#16171A' },
-  addSmall: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#16171A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99 },
+  addSmall: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#132617', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99 },
 });
