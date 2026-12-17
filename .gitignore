@@ -30,3 +30,7 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Admin credential update scripts
+server/update-admin.js
+update-admin.js
