@@ -607,7 +607,7 @@ function addCard(slide, x, y, w, h, heading, bullets, opts = {}) {
   );
 
   addCard(s, 0.65, 1.7, 6.0, 5.05, '7 Business Decisions Blocking Live Checkout (OD-01–15)', [
-    '1. Legal Seller Identity & Final Brand Name (confirm or replace "Verdant Hide").',
+    '1. Legal Seller Identity & Final Brand Name (confirm or replace "Terova").',
     '2. Confirmed MVP SKUs, Product Photography & Supplier Material Datasheets.',
     '3. Retail Prices, MRP, Discounts & GST/Tax Treatment per SKU.',
     '4. Stock Ownership & Fulfilment Model (in-house vs contract manufacturer).',

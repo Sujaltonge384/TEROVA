@@ -34,9 +34,17 @@ import {
   FileText,
   Globe,
   Shield,
+  BookOpen,
+  Briefcase,
+  ClipboardList,
+  Handshake,
+  HelpCircle,
+  LayoutTemplate,
+  MessageSquareQuote,
 } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
+import WebsiteCmsManager, { CmsTab } from '@/components/admin/WebsiteCmsManager';
 
 type Tab =
   | 'overview'
@@ -53,7 +61,10 @@ type Tab =
   | 'staff'
   | 'audit'
   | 'logins'
-  | 'settings';
+  | 'settings'
+  | CmsTab;
+  ;
+
 
 const THEME_PRESETS: Record<string, any> = {
   obsidian: {
@@ -127,7 +138,7 @@ const EMPTY_PRODUCT = {
       variantNote: '',
       colorHex: '#1A1B1E',
       imageUrl: '/images/backpack.png',
-      sku: 'VH-NEW-01',
+      sku: 'TRV-NEW-01',
       stock: 15,
       presetKey: 'obsidian',
       theme: THEME_PRESETS.obsidian,
@@ -152,9 +163,34 @@ export default function AdminDashboard() {
   const [coupons, setCoupons] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
+const [cmsData, setCmsData] = useState<{
+    siteContent: any;
+    articles: any[];
+    careers: any[];
+    applications: any[];
+    partners: any[];
+    testimonials: any[];
+    faqs: any[];
+  }>({
+    siteContent: null,
+    articles: [],
+    careers: [],
+    applications: [],
+    partners: [],
+    testimonials: [],
+    faqs: [],
+  });
 
   const [staffList, setStaffList] = useState<any[]>([]);
   const [vendorPayouts, setVendorPayouts] = useState<any[]>([]);
+  const [payoutsSettled, setPayoutsSettled] = useState<any[]>([]);
+  const [payoutTarget, setPayoutTarget] = useState<any | null>(null);
+  const [payoutForm, setPayoutForm] = useState({
+    amount: '',
+    utrNumber: '',
+    note: '',
+  });
+  const [recordingPayout, setRecordingPayout] = useState(false);
   const [returnsList, setReturnsList] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loginLogs, setLoginLogs] = useState<any[]>([]);
@@ -193,16 +229,17 @@ export default function AdminDashboard() {
     expiresAt: '2027-12-31',
   });
 
-  const loadData = async () => {
+const loadData = async () => {
     setLoading(true);
     setError('');
     try {
-      const [ov, st, cp, sp, lg] = await Promise.all([
+      const [ov, st, cp, sp, lg, cms] = await Promise.all([
         apiFetch<any>('/admin/overview'),
         apiFetch<any>('/admin/settings'),
         apiFetch<any>('/coupons').catch(() => ({ coupons: [] })),
         apiFetch<any>('/support').catch(() => ({ tickets: [] })),
         apiFetch<any>('/admin/login-activity').catch(() => ({ logs: [], summary: {} })),
+        apiFetch<any>('/cms/admin/overview').catch(() => ({})),
       ]);
       setStats(ov.stats || {});
       setAnalytics(ov.analytics || {});
@@ -212,13 +249,23 @@ export default function AdminDashboard() {
       setVendors(ov.vendors || []);
       setStaffList(ov.staff || []);
       setVendorPayouts(ov.vendorPayouts || []);
+      setPayoutsSettled(ov.payoutsSettled || []);
       setReturnsList(ov.returns || []);
       setAuditLogs(ov.auditLogs || []);
       setSettings(st.config || {});
       setCoupons(cp.coupons || []);
       setTickets(sp.tickets || []);
-      setLoginLogs(lg.logs || []);
+setLoginLogs(lg.logs || []);
       setLoginSummary(lg.summary || {});
+      setCmsData({
+        siteContent: cms.siteContent || null,
+        articles: cms.articles || [],
+        careers: cms.careers || [],
+        applications: cms.applications || [],
+        partners: cms.partners || [],
+        testimonials: cms.testimonials || [],
+        faqs: cms.faqs || [],
+      });
     } catch (err: any) {
       setError(err.message || 'Admin authorization required');
     } finally {
@@ -236,7 +283,7 @@ export default function AdminDashboard() {
   }, [user]);
 
   useEffect(() => {
-    if (inspectingVendor || productModalOpen) {
+    if (inspectingVendor || productModalOpen || payoutTarget) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -325,6 +372,31 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleRecordPayout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payoutTarget) return;
+    setRecordingPayout(true);
+    try {
+      await apiFetch('/admin/payouts', {
+        method: 'POST',
+        body: JSON.stringify({
+          vendorId: payoutTarget.vendorId,
+          amount: Number(payoutForm.amount),
+          utrNumber: payoutForm.utrNumber,
+          note: payoutForm.note,
+        }),
+      });
+      showToast(`Payout recorded for ${payoutTarget.storeName}`, 'success');
+      setPayoutTarget(null);
+      setPayoutForm({ amount: '', utrNumber: '', note: '' });
+      await loadData();
+    } catch (err: any) {
+      showToast(err.message || 'Could not record payout', 'error');
+    } finally {
+      setRecordingPayout(false);
+    }
+  };
+
   const openCreateProduct = () => {
     setEditingId(null);
     setForm({
@@ -332,7 +404,7 @@ export default function AdminDashboard() {
       variants: [
         {
           ...EMPTY_PRODUCT.variants[0],
-          sku: `VH-${Date.now().toString().slice(-4)}`,
+          sku: `TRV-${Date.now().toString().slice(-4)}`,
         },
       ],
     });
@@ -621,11 +693,28 @@ export default function AdminDashboard() {
         { id: 'returns', label: 'Returns & Refunds', icon: RotateCcw, badge: stats.openReturns || 0 },
       ],
     },
-    {
+   {
       group: 'Growth & Care',
       items: [
         { id: 'coupons', label: 'Promo Codes', icon: Tag },
         { id: 'support', label: 'Support Queue', icon: LifeBuoy },
+      ],
+    },
+    {
+      group: 'Website CMS',
+      items: [
+        { id: 'cms-site', label: 'Pages & Banners', icon: LayoutTemplate },
+        { id: 'cms-articles', label: 'Blog & Insights', icon: BookOpen },
+        { id: 'cms-careers', label: 'Careers & Jobs', icon: Briefcase },
+        {
+          id: 'cms-applications',
+          label: 'Job Applications',
+          icon: ClipboardList,
+          badge: cmsData.applications.filter((a: any) => a.status === 'New').length,
+        },
+        { id: 'cms-partners', label: 'Partners & Clients', icon: Handshake },
+        { id: 'cms-testimonials', label: 'Testimonials', icon: MessageSquareQuote },
+        { id: 'cms-faqs', label: 'FAQs', icon: HelpCircle },
       ],
     },
     {
@@ -657,7 +746,7 @@ export default function AdminDashboard() {
                 <Leaf className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-sm font-black tracking-wide uppercase">Verdant Hide</p>
+                <p className="text-sm font-black tracking-wide uppercase">Terova</p>
                 <p className="text-[10px] font-semibold text-neutral-400 uppercase">Super Admin</p>
               </div>
             </div>
@@ -1139,23 +1228,31 @@ export default function AdminDashboard() {
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div className="rounded-2xl bg-white p-6 border border-black/5">
-                      <p className="text-xs font-bold uppercase text-neutral-400">Gross Marketplace Sales</p>
+                      <p className="text-xs font-bold uppercase text-neutral-400">
+                        Gross Marketplace Sales
+                      </p>
                       <p className="mt-2 text-3xl font-black">
                         ₹{(stats.totalRevenue || 0).toLocaleString('en-IN')}
                       </p>
                     </div>
                     <div className="rounded-2xl bg-white p-6 border border-black/5">
-                      <p className="text-xs font-bold uppercase text-neutral-400">Platform Commission Earned</p>
+                      <p className="text-xs font-bold uppercase text-neutral-400">
+                        Platform Commission Earned
+                      </p>
                       <p className="mt-2 text-3xl font-black text-emerald-700">
                         ₹{(stats.totalPlatformCommission || 0).toLocaleString('en-IN')}
                       </p>
                     </div>
                     <div className="rounded-2xl bg-white p-6 border border-black/5">
-                      <p className="text-xs font-bold uppercase text-neutral-400">Online Paid (UPI + Card)</p>
+                      <p className="text-xs font-bold uppercase text-neutral-400">
+                        Online Paid (Razorpay / UPI / Card)
+                      </p>
                       <p className="mt-2 text-3xl font-black">
                         ₹
                         {(
-                          (analytics.paymentSplit?.UPI || 0) + (analytics.paymentSplit?.CARD || 0)
+                          (analytics.paymentSplit?.ONLINE || 0) +
+                          (analytics.paymentSplit?.UPI || 0) +
+                          (analytics.paymentSplit?.CARD || 0)
                         ).toLocaleString('en-IN')}
                       </p>
                     </div>
@@ -1168,11 +1265,15 @@ export default function AdminDashboard() {
                         <thead className="border-b text-xs uppercase text-neutral-500">
                           <tr>
                             <th className="py-3">Seller / Brand</th>
-                            <th>Units Sold</th>
+                            <th>Units</th>
                             <th>Gross Sales</th>
+                            <th>Discount Share</th>
                             <th>Fee %</th>
                             <th>Platform Fee</th>
-                            <th>Net Payable to Vendor</th>
+                            <th>Net Payable</th>
+                            <th>Paid Out</th>
+                            <th>Balance Due</th>
+                            <th className="text-right">Action</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1180,17 +1281,89 @@ export default function AdminDashboard() {
                             <tr key={vp.vendorId} className="border-b last:border-0">
                               <td className="py-3 font-bold">{vp.storeName}</td>
                               <td>{vp.unitsSold}</td>
-                              <td>₹{vp.grossSales.toLocaleString('en-IN')}</td>
+                              <td>₹{(vp.grossSales || 0).toLocaleString('en-IN')}</td>
+                              <td className="text-rose-600">
+                                −₹{(vp.discountShare || 0).toLocaleString('en-IN')}
+                              </td>
                               <td>{vp.commissionRate}%</td>
                               <td className="text-emerald-700 font-semibold">
-                                ₹{vp.platformCommission.toLocaleString('en-IN')}
+                                ₹{(vp.platformCommission || 0).toLocaleString('en-IN')}
                               </td>
-                              <td className="font-black">₹{vp.netPayable.toLocaleString('en-IN')}</td>
+                              <td className="font-bold">
+                                ₹{(vp.netPayable || 0).toLocaleString('en-IN')}
+                              </td>
+                              <td className="text-neutral-600">
+                                ₹{(vp.paidOut || 0).toLocaleString('en-IN')}
+                              </td>
+                              <td className="font-black text-[#163C30]">
+                                ₹{(vp.balanceDue ?? vp.netPayable ?? 0).toLocaleString('en-IN')}
+                              </td>
+                              <td className="text-right">
+                                {vp.vendorId !== 'house' ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPayoutTarget(vp);
+                                      setPayoutForm({
+                                        amount: String(vp.balanceDue ?? vp.netPayable ?? 0),
+                                        utrNumber: '',
+                                        note: '',
+                                      });
+                                    }}
+                                    className="rounded-full bg-[#163C30] px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90"
+                                  >
+                                    Record Payout
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-neutral-400">In-House</span>
+                                )}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
+                  </div>
+
+                  {/* Settled Payouts History */}
+                  <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-4">
+                    <h2 className="text-lg font-black">
+                      Settled Payout History ({payoutsSettled.length})
+                    </h2>
+                    {payoutsSettled.length === 0 ? (
+                      <p className="text-sm text-neutral-500 py-4">
+                        No bank settlements recorded yet.
+                      </p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b uppercase text-neutral-500">
+                            <tr>
+                              <th className="py-2.5">Date</th>
+                              <th>Vendor</th>
+                              <th>Amount</th>
+                              <th>UTR / Reference</th>
+                              <th>Note</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {payoutsSettled.map((p) => (
+                              <tr key={p._id} className="border-b last:border-0">
+                                <td className="py-2.5 text-neutral-500">
+                                  {new Date(p.paidAt || p.createdAt).toLocaleDateString('en-IN')}
+                                </td>
+                                <td className="font-bold">{p.storeName}</td>
+                                <td className="font-black text-emerald-700">
+                                  ₹{(p.amount || 0).toLocaleString('en-IN')}
+                                </td>
+                                <td className="font-mono">{p.utrNumber}</td>
+                                <td className="text-neutral-500">{p.note || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -2046,34 +2219,112 @@ export default function AdminDashboard() {
                     <div>
                       <label className="text-xs font-bold uppercase text-neutral-500">Brand Name</label>
                       <input
-                        value={settings.brandName}
+                        value={settings.brandName || ''}
                         onChange={(e) => setSettings({ ...settings, brandName: e.target.value })}
                         className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
                       />
                     </div>
                     <div>
+                      <label className="text-xs font-bold uppercase text-neutral-500">Legal Entity Name</label>
+                      <input
+                        value={settings.legalEntityName || ''}
+                        onChange={(e) =>
+                          setSettings({ ...settings, legalEntityName: e.target.value })
+                        }
+                        placeholder="e.g. TEROVA Atelier Pvt. Ltd."
+                        className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-xs font-bold uppercase text-neutral-500">
+                        Registered Business Address
+                      </label>
+                      <input
+                        value={settings.registeredAddress || ''}
+                        onChange={(e) =>
+                          setSettings({ ...settings, registeredAddress: e.target.value })
+                        }
+                        placeholder="Full registered office address for invoices & compliance"
+                        className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold uppercase text-neutral-500">GSTIN</label>
+                      <input
+                        value={settings.gstin || ''}
+                        onChange={(e) =>
+                          setSettings({ ...settings, gstin: e.target.value.toUpperCase() })
+                        }
+                        placeholder="e.g. 27AABCT1234F1Z5"
+                        className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm font-mono uppercase"
+                      />
+                    </div>
+                    <div>
                       <label className="text-xs font-bold uppercase text-neutral-500">Support Email</label>
                       <input
-                        value={settings.supportEmail}
+                        type="email"
+                        value={settings.supportEmail || ''}
                         onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
+                        className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold uppercase text-neutral-500">Support Phone</label>
+                      <input
+                        value={settings.supportPhone || ''}
+                        onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
                         className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
                       />
                     </div>
                     <div>
                       <label className="text-xs font-bold uppercase text-neutral-500">Grievance Officer</label>
                       <input
-                        value={settings.grievanceOfficer}
-                        onChange={(e) => setSettings({ ...settings, grievanceOfficer: e.target.value })}
+                        value={settings.grievanceOfficer || ''}
+                        onChange={(e) =>
+                          setSettings({ ...settings, grievanceOfficer: e.target.value })
+                        }
                         className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase text-neutral-500">Free Shipping Threshold (₹)</label>
+                      <label className="text-xs font-bold uppercase text-neutral-500">Grievance Email</label>
+                      <input
+                        type="email"
+                        value={settings.grievanceEmail || ''}
+                        onChange={(e) =>
+                          setSettings({ ...settings, grievanceEmail: e.target.value })
+                        }
+                        placeholder="grievance@terova.in"
+                        className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold uppercase text-neutral-500">
+                        Free Shipping Threshold (₹)
+                      </label>
                       <input
                         type="number"
-                        value={settings.freeShippingThreshold}
+                        min={0}
+                        value={settings.freeShippingThreshold ?? 999}
                         onChange={(e) =>
-                          setSettings({ ...settings, freeShippingThreshold: Number(e.target.value) })
+                          setSettings({
+                            ...settings,
+                            freeShippingThreshold: Number(e.target.value),
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold uppercase text-neutral-500">
+                        Flat Shipping Fee Below Threshold (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={settings.flatShippingFee ?? 99}
+                        onChange={(e) =>
+                          setSettings({ ...settings, flatShippingFee: Number(e.target.value) })
                         }
                         className="mt-1 w-full rounded-xl border px-3.5 py-2.5 text-sm"
                       />
@@ -2113,6 +2364,17 @@ export default function AdminDashboard() {
                     Save Configuration
                   </button>
                 </form>
+              )}
+
+              {/* TAB GROUP: WEBSITE CMS */}
+              {tab.startsWith('cms-') && (
+                <WebsiteCmsManager
+                  activeTab={tab as CmsTab}
+                  cmsData={cmsData}
+                  onRefresh={loadData}
+                  showToast={showToast}
+                  onSwitchTab={(nextTab) => setTab(nextTab)}
+                />
               )}
             </>
           )}
@@ -2270,7 +2532,7 @@ export default function AdminDashboard() {
                             variantNote: '',
                             colorHex: '#556347',
                             imageUrl: '/images/backpack.png',
-                            sku: `VH-${Date.now().toString().slice(-4)}`,
+                            sku: `TRV-${Date.now().toString().slice(-4)}`,
                             stock: 10,
                             presetKey: 'sage',
                             theme: THEME_PRESETS.sage,
@@ -2737,6 +2999,69 @@ export default function AdminDashboard() {
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {payoutTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                  Vendor Settlement
+                </p>
+                <h3 className="text-lg font-black">{payoutTarget.storeName}</h3>
+              </div>
+              <button onClick={() => setPayoutTarget(null)}>
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRecordPayout} className="space-y-4 text-sm">
+              <div>
+                <label className="text-xs font-bold uppercase text-neutral-500">
+                  Payout Amount (₹)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={payoutForm.amount}
+                  onChange={(e) => setPayoutForm({ ...payoutForm, amount: e.target.value })}
+                  className="mt-1 w-full rounded-xl border px-3.5 py-2.5 font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold uppercase text-neutral-500">
+                  Bank UTR / IMPS / NEFT Reference *
+                </label>
+                <input
+                  required
+                  value={payoutForm.utrNumber}
+                  onChange={(e) => setPayoutForm({ ...payoutForm, utrNumber: e.target.value })}
+                  placeholder="e.g. HDFC0004829104"
+                  className="mt-1 w-full rounded-xl border px-3.5 py-2.5 font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold uppercase text-neutral-500">
+                  Settlement Note (optional)
+                </label>
+                <input
+                  value={payoutForm.note}
+                  onChange={(e) => setPayoutForm({ ...payoutForm, note: e.target.value })}
+                  placeholder="e.g. December Week 3 Settlement"
+                  className="mt-1 w-full rounded-xl border px-3.5 py-2.5"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={recordingPayout}
+                className="w-full rounded-full bg-[#163C30] py-3.5 text-xs font-bold uppercase tracking-widest text-white"
+              >
+                {recordingPayout ? 'Recording...' : 'Confirm & Record Payout'}
+              </button>
+            </form>
           </div>
         </div>
       )}

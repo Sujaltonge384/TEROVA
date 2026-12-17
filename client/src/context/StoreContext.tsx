@@ -90,12 +90,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Restore session & cart/wishlist on mount
   useEffect(() => {
-    const savedCart = localStorage.getItem('vh_cart');
-    const savedWish = localStorage.getItem('vh_wishlist');
+    const savedCart = localStorage.getItem('TRV_cart');
+    const savedWish = localStorage.getItem('TRV_wishlist');
     if (savedCart) setCart(JSON.parse(savedCart));
     if (savedWish) setWishlist(JSON.parse(savedWish));
 
-    const token = localStorage.getItem('vh_token');
+    const token = localStorage.getItem('TRV_token');
     if (!token) {
       setAuthLoading(false);
       return;
@@ -135,17 +135,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => {
-        localStorage.removeItem('vh_token');
+        localStorage.removeItem('TRV_token');
       })
       .finally(() => setAuthLoading(false));
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('vh_cart', JSON.stringify(cart));
+    localStorage.setItem('TRV_cart', JSON.stringify(cart));
   }, [cart]);
 
   useEffect(() => {
-    localStorage.setItem('vh_wishlist', JSON.stringify(wishlist));
+    localStorage.setItem('TRV_wishlist', JSON.stringify(wishlist));
   }, [wishlist]);
 
   const login = async (email: string, password: string) => {
@@ -153,7 +153,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    localStorage.setItem('vh_token', res.token);
+    localStorage.setItem('TRV_token', res.token);
     setUser(res.user);
     setIsProfileOpen(false);
     showToast(`Welcome back, ${res.user.name}!`, 'success');
@@ -164,14 +164,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
     });
-    localStorage.setItem('vh_token', res.token);
+    localStorage.setItem('TRV_token', res.token);
     setUser(res.user);
     setIsProfileOpen(false);
     showToast(`Account created! Welcome, ${res.user.name}.`, 'success');
   };
 
   const logout = () => {
-    localStorage.removeItem('vh_token');
+    localStorage.removeItem('TRV_token');
     setUser(null);
     setIsProfileOpen(false);
     showToast('Signed out cleanly.', 'info');

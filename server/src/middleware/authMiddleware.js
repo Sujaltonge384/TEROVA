@@ -21,6 +21,23 @@ exports.protect = asyncHandler(async (req, res, next) => {
     throw err;
   }
 
+  // Revocation check via tokenVersion (supports logout & password reset invalidation)
+  if ((decoded.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+    const err = new Error('Session expired or signed out. Please sign in again.');
+    err.statusCode = 401;
+    throw err;
+  }
+
+  // Reject tokens issued before last password change
+  if (user.passwordChangedAt && decoded.iat) {
+    const changedTs = Math.floor(user.passwordChangedAt.getTime() / 1000);
+    if (decoded.iat < changedTs) {
+      const err = new Error('Password was changed recently. Please sign in again.');
+      err.statusCode = 401;
+      throw err;
+    }
+  }
+
   req.user = user;
   next();
 });
@@ -41,6 +58,21 @@ exports.superAdminOnly = (req, res, next) => {
     return next(err);
   }
   next();
+};
+
+exports.requireDepartment = (...allowedDepartments) => (req, res, next) => {
+  if (req.user?.role === 'admin') return next();
+  if (
+    req.user?.role === 'staff' &&
+    allowedDepartments.includes(req.user.staffDepartment)
+  ) {
+    return next();
+  }
+  const err = new Error(
+    `Access restricted to ${allowedDepartments.join(' / ')} department or Super Admin`
+  );
+  err.statusCode = 403;
+  return next(err);
 };
 
 exports.vendorOnly = (req, res, next) => {

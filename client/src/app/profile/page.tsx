@@ -19,7 +19,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 
 function getInitials(name?: string): string {
-  if (!name) return 'VH';
+  if (!name) return 'TRV';
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 1) return parts[0][0].toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -117,7 +117,7 @@ export default function ProfilePage() {
         {!user ? (
           <div className="mx-auto max-w-md rounded-3xl bg-white p-8 sm:p-10 text-center shadow-sm space-y-5">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#16171A] text-[#D4AF37] text-xl font-black">
-              VH
+              TRV
             </div>
             <h1 className="text-2xl sm:text-3xl font-black">Your Verdant Account</h1>
             <p className="text-sm text-neutral-600">

@@ -15,6 +15,8 @@ import {
   Leaf,
   Droplets,
   ShieldCheck,
+  Sparkles,
+  BookOpen,
 } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import { PRODUCTS } from '@/data/products';
@@ -55,6 +57,36 @@ const arcVariants: Variants = {
       ease: [0.32, 0.72, 0, 1] as const,
     },
   }),
+};
+
+const DEFAULT_HOME_CMS = {
+  announcementEnabled: true,
+  announcementText:
+    'Complimentary Express Shipping above ₹999 · Use code EARTH10 for 10% off your first carry',
+  announcementLinkText: 'Explore Collection',
+  announcementLinkHref: '/collection',
+  heroEyebrow: 'Cactus · Apple · Pineapple Leather',
+  heroHeadline: 'Luxury Grown From Earth.',
+  heroItalicAccent: 'Crafted to Outlast.',
+  heroSubheadline:
+    'Plant-based bio-leather backpacks, travel trunks, satchels, and everyday carry designed for modern movement—with transparent material craft.',
+  heroPrimaryCtaLabel: 'Shop Collection',
+  heroPrimaryCtaHref: '/collection',
+  heroSecondaryCtaLabel: 'Our Materials',
+  heroSecondaryCtaHref: '/know-leathers',
+  visionEyebrow: 'K(NO)W Leathers',
+  visionTitle: 'Real Leather Feel. Zero Animal Harm. Zero PVC.',
+  visionDescription:
+    'Most “vegan” bags are fossil-fuel plastic. We partner with regenerative farms to transform cactus, apple pomace, pineapple fibers, and cork into heirloom-grade carry.',
+  visionStats: [
+    { value: '1,200L', label: 'Water saved per travel bag' },
+    { value: '85%', label: 'Lower CO₂ vs animal hide' },
+    { value: '5 Yrs', label: 'Hardware & leather warranty' },
+  ],
+  midBannerEyebrow: 'CURATED MULTI-VENDOR ATELIER',
+  midBannerTitle: 'Curated by Silhouette',
+  midBannerSubtitle:
+    'Independent plant-based artisans and flagship TEROVA silhouettes united under one uncompromising material standard.',
 };
 
 const buildLocalShowcase = () =>
@@ -115,6 +147,10 @@ const buildLocalShowcase = () =>
 export default function HomeExperience() {
   const [loadingDone, setLoadingDone] = useState(false);
   const [products, setProducts] = useState<any[]>(buildLocalShowcase);
+  const [homeCms, setHomeCms] = useState<any>(DEFAULT_HOME_CMS);
+  const [featuredTestimonials, setFeaturedTestimonials] = useState<any[]>([]);
+  const [featuredArticles, setFeaturedArticles] = useState<any[]>([]);
+
   // stage: -1 = Botanical Arch Hero, 0..4 = 5 Showcase Products, 5 = Sections + Footer
   const [stage, setStage] = useState<number>(-1);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState<number>(0);
@@ -127,13 +163,25 @@ export default function HomeExperience() {
   const { addToCart, toggleWishlist, isInWishlist } = useStore();
 
   useEffect(() => {
-    apiFetch<{ products: any[] }>('/products?showcase=true')
-      .then((res) => {
-        if (res.products && res.products.length >= 2) {
-          setProducts(res.products);
-        }
-      })
-      .catch(() => {});
+    Promise.all([
+      apiFetch<{ products: any[] }>('/products?showcase=true').catch(() => null),
+      apiFetch<{ siteContent: any }>('/cms/site').catch(() => null),
+      apiFetch<{ testimonials: any[] }>('/cms/testimonials?featured=true').catch(() => null),
+      apiFetch<{ articles: any[] }>('/cms/articles?featured=true').catch(() => null),
+    ]).then(([prodRes, siteRes, testRes, artRes]) => {
+      if (prodRes?.products && prodRes.products.length >= 2) {
+        setProducts(prodRes.products);
+      }
+      if (siteRes?.siteContent?.home) {
+        setHomeCms((prev: any) => ({ ...prev, ...siteRes.siteContent.home }));
+      }
+      if (testRes?.testimonials) {
+        setFeaturedTestimonials(testRes.testimonials.slice(0, 3));
+      }
+      if (artRes?.articles) {
+        setFeaturedArticles(artRes.articles.slice(0, 3));
+      }
+    });
   }, []);
 
   const isShowcaseActive = stage >= 0 && stage < products.length;
@@ -217,6 +265,10 @@ export default function HomeExperience() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [loadingDone, stage, products.length, navigateStage]);
 
+  const statIcons = [Droplets, Leaf, ShieldCheck];
+  const visionStats =
+    homeCms.visionStats?.length > 0 ? homeCms.visionStats : DEFAULT_HOME_CMS.visionStats;
+
   return (
     <>
       {!loadingDone && <Preloader onComplete={() => setLoadingDone(true)} />}
@@ -243,7 +295,7 @@ export default function HomeExperience() {
 
         <AnimatePresence mode="wait">
           {/* ============================================================== */}
-          {/* STAGE -1: BOTANICAL ARCH EDITORIAL HERO */}
+          {/* STAGE -1: BOTANICAL ARCH EDITORIAL HERO (CMS-DRIVEN) */}
           {/* ============================================================== */}
           {stage === -1 && (
             <motion.section
@@ -252,8 +304,7 @@ export default function HomeExperience() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, y: -50 }}
               transition={{ duration: 0.55 }}
-              className="relative flex h-full w-full items-center overflow-hidden bg-gradient-to-br from-[#F7F5EE] via-[#F2F0E6] to-[#DDE4D3]"
-            >
+className="relative flex h-full w-full items-center overflow-x-hidden overflow-y-auto bg-gradient-to-br from-[#F7F5EE] via-[#F2F0E6] to-[#DDE4D3]"            >
               {/* Watercolor Leaf Bunch — Top Left Corner */}
               <img
                 src="/images/leaf-top-left.jpg"
@@ -295,39 +346,47 @@ export default function HomeExperience() {
                 {/* Left Column: Editorial Headline & Buttons */}
                 <div className="lg:col-span-6 flex flex-col items-start text-left">
                   <span className="mb-4 inline-flex items-center rounded-full border border-[#8E9B82]/50 bg-[#F7F5EE]/80 px-4 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[#47543B]">
-                    Cactus · Apple · Pineapple Leather
+                    {homeCms.heroEyebrow}
                   </span>
 
-                  {/* Headline stays on 1 line on desktop */}
                   <h1 className="text-3xl font-black leading-[1.08] tracking-tight text-[#252A22] sm:text-4xl xl:text-[46px]">
-                    Luxury Grown From Earth.
+                    {homeCms.heroHeadline}
                     <br />
                     <span
                       style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
                       className="italic font-normal text-[#4F5E3F] text-[1.08em]"
                     >
-                      Crafted to Outlast.
+                      {homeCms.heroItalicAccent}
                     </span>
                   </h1>
 
                   <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#585E53] md:text-base">
-                    Plant-based bio-leather backpacks, travel trunks, satchels, and everyday
-                    carry designed for modern movement—with transparent material craft.
+                    {homeCms.heroSubheadline}
                   </p>
 
-                  <div className="mt-7 flex flex-wrap items-center gap-3.5">
+                  {homeCms.announcementEnabled && homeCms.announcementText && (
                     <Link
-                      href="/collection"
+                      href={homeCms.announcementLinkHref || '/collection'}
+                      className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#132617]/8 border border-[#132617]/15 px-3.5 py-1.5 text-[11px] font-semibold text-[#132617] hover:bg-[#132617]/12 transition"
+                    >
+                      <Sparkles className="h-3 w-3 text-[#8C6D1F] shrink-0" />
+                      <span className="line-clamp-1">{homeCms.announcementText}</span>
+                    </Link>
+                  )}
+
+                  <div className="mt-6 flex flex-wrap items-center gap-3.5">
+                    <Link
+                      href={homeCms.heroPrimaryCtaHref || '/collection'}
                       className="rounded-full bg-[#334029] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-[#F7F5EE] shadow-md transition hover:bg-[#25301D] hover:scale-105"
                     >
-                      Shop Collection
+                      {homeCms.heroPrimaryCtaLabel || 'Shop Collection'}
                     </Link>
 
                     <Link
-                      href="/know-leathers"
+                      href={homeCms.heroSecondaryCtaHref || '/know-leathers'}
                       className="rounded-full border border-[#8B967E] bg-white/40 px-7 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-[#2B3325] backdrop-blur-xs transition hover:bg-white/75"
                     >
-                      Our Materials
+                      {homeCms.heroSecondaryCtaLabel || 'Our Materials'}
                     </Link>
                   </div>
 
@@ -343,16 +402,15 @@ export default function HomeExperience() {
                 {/* Right Column: Studio Arch Frame */}
                 <div className="lg:col-span-4 relative flex items-center justify-center">
                   <div className="relative flex items-center justify-center">
-                    {/* Outer Arch Frame */}
-                    <div
+                    <button
+                      type="button"
                       onClick={() => navigateStage(1)}
-                      className="relative h-[290px] w-[220px] sm:h-[370px] sm:w-[285px] md:h-[420px] md:w-[330px] cursor-pointer rounded-t-full border border-[#7E8D6F] p-2.5 transition-transform duration-500 hover:scale-[1.015]"
+                      aria-label="Preview featured collection in showcase"
+                      className="relative block bg-transparent text-left h-[290px] w-[220px] sm:h-[370px] sm:w-[285px] md:h-[420px] md:w-[330px] cursor-pointer rounded-t-full border border-[#7E8D6F] p-2.5 transition-transform duration-500 hover:scale-[1.015] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#334029]"
                     >
-                      <div className="relative flex h-full w-full flex-col items-center justify-end overflow-hidden rounded-t-full bg-gradient-to-b from-[#EDE6DA] via-[#E4DCCE] to-[#CFC4B2] shadow-inner">
-                        {/* Sunlit Diagonal Ray */}
-                        <div className="pointer-events-none absolute -top-10 -left-10 h-64 w-64 rotate-45 bg-white/30 blur-2xl" />
+                      <span className="relative flex h-full w-full flex-col items-center justify-end overflow-hidden rounded-t-full bg-gradient-to-b from-[#EDE6DA] via-[#E4DCCE] to-[#CFC4B2] shadow-inner">
+                        <span className="pointer-events-none absolute -top-10 -left-10 h-64 w-64 rotate-45 bg-white/30 blur-2xl" />
 
-                        {/* Floating Bag — Sized to sit inside arch without touching top edge */}
                         <img
                           src={featuredHeroImage}
                           alt={featuredHeroProduct?.name || 'Featured Bio-Leather Carry'}
@@ -360,12 +418,10 @@ export default function HomeExperience() {
                           className="relative z-10 mb-4 max-h-[175px] sm:max-h-[220px] md:max-h-[255px] w-auto object-contain drop-shadow-[0_20px_22px_rgba(30,32,25,0.25)] transition-transform duration-500 hover:scale-105"
                         />
 
-                        {/* Pedestal Base */}
-                        <div className="h-12 sm:h-14 w-full bg-gradient-to-b from-[#DDD3C3] to-[#C2B6A3] border-t border-white/40" />
-                      </div>
-                    </div>
+                        <span className="block h-12 sm:h-14 w-full bg-gradient-to-b from-[#DDD3C3] to-[#C2B6A3] border-t border-white/40" />
+                      </span>
+                    </button>
 
-                    {/* Overlapping Frosted Mini-Arch Badge */}
                     <button
                       onClick={() => navigateStage(1)}
                       className="absolute -bottom-3 -left-4 sm:-left-8 z-20 w-36 sm:w-44 rounded-t-full rounded-b-2xl border border-white/75 bg-[#F6F4ED]/88 px-4 pt-6 pb-4 text-center shadow-[0_14px_30px_rgba(22,28,20,0.12)] backdrop-blur-md transition hover:scale-105"
@@ -569,7 +625,7 @@ export default function HomeExperience() {
           )}
 
           {/* ============================================================== */}
-          {/* STAGE 5: EXPANDED EDITORIAL SECTIONS + BRAND FOOTER */}
+          {/* STAGE 5: EXPANDED EDITORIAL SECTIONS + BRAND FOOTER (CMS-DRIVEN) */}
           {/* ============================================================== */}
           {isFooterSection && (
             <motion.div
@@ -582,6 +638,20 @@ export default function HomeExperience() {
               className="h-full w-full overflow-y-auto select-text"
             >
               <section className="mx-auto max-w-7xl px-6 pt-28 pb-20 md:px-12">
+                {homeCms.announcementEnabled && homeCms.announcementText && (
+                  <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#132617] text-[#F7F5EE] px-5 py-3.5 text-xs">
+                    <span className="font-semibold">{homeCms.announcementText}</span>
+                    {homeCms.announcementLinkText && (
+                      <Link
+                        href={homeCms.announcementLinkHref || '/collection'}
+                        className="font-black uppercase tracking-widest text-[#D4AF37] hover:underline"
+                      >
+                        {homeCms.announcementLinkText} →
+                      </Link>
+                    )}
+                  </div>
+                )}
+
                 <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                   <div>
                     <button
@@ -590,13 +660,23 @@ export default function HomeExperience() {
                     >
                       <ChevronUp className="h-4 w-4" /> Back to Showcase
                     </button>
+                    {homeCms.midBannerEyebrow && (
+                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#5A6344] mb-1">
+                        {homeCms.midBannerEyebrow}
+                      </p>
+                    )}
                     <h2 className="text-3xl font-black tracking-tight md:text-5xl">
-                      Curated by Silhouette
+                      {homeCms.midBannerTitle || 'Curated by Silhouette'}
                     </h2>
+                    {homeCms.midBannerSubtitle && (
+                      <p className="mt-2 max-w-2xl text-sm text-neutral-600">
+                        {homeCms.midBannerSubtitle}
+                      </p>
+                    )}
                   </div>
                   <Link
                     href="/collection"
-                    className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest hover:underline"
+                    className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest hover:underline shrink-0"
                   >
                     View Entire Collection <ArrowRight className="h-4 w-4" />
                   </Link>
@@ -633,21 +713,18 @@ export default function HomeExperience() {
                 </div>
               </section>
 
+              {/* VISION / MANIFESTO SECTION (CMS-DRIVEN) */}
               <section className="bg-[#EAE5DC] py-20 px-6 md:px-12">
                 <div className="mx-auto max-w-7xl grid grid-cols-1 gap-12 lg:grid-cols-2 items-center">
                   <div className="space-y-6">
                     <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#5A6344]">
-                      K(NO)W Leathers
+                      {homeCms.visionEyebrow}
                     </span>
                     <h2 className="text-3xl font-black leading-tight md:text-5xl">
-                      Real Leather Feel.
-                      <br />
-                      Zero Animal Harm. Zero PVC.
+                      {homeCms.visionTitle}
                     </h2>
                     <p className="text-base leading-relaxed text-neutral-700">
-                      Most &ldquo;vegan&rdquo; bags are fossil-fuel plastic. We partner
-                      with regenerative farms to transform cactus, apple pomace,
-                      pineapple fibers, and cork into heirloom-grade carry.
+                      {homeCms.visionDescription}
                     </p>
                     <Link
                       href="/know-leathers"
@@ -658,24 +735,105 @@ export default function HomeExperience() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="rounded-2xl bg-white p-6 shadow-xs">
-                      <Droplets className="h-6 w-6 text-[#5A6344] mb-4" />
-                      <p className="text-2xl font-black">1,200L</p>
-                      <p className="mt-1 text-xs text-neutral-500">Water saved per travel bag</p>
-                    </div>
-                    <div className="rounded-2xl bg-white p-6 shadow-xs">
-                      <Leaf className="h-6 w-6 text-[#5A6344] mb-4" />
-                      <p className="text-2xl font-black">85%</p>
-                      <p className="mt-1 text-xs text-neutral-500">Lower CO₂ vs animal hide</p>
-                    </div>
-                    <div className="rounded-2xl bg-white p-6 shadow-xs">
-                      <ShieldCheck className="h-6 w-6 text-[#5A6344] mb-4" />
-                      <p className="text-2xl font-black">5 Yrs</p>
-                      <p className="mt-1 text-xs text-neutral-500">Hardware &amp; leather warranty</p>
-                    </div>
+                    {visionStats.map((stat: any, idx: number) => {
+                      const Icon = statIcons[idx % statIcons.length];
+                      return (
+                        <div key={idx} className="rounded-2xl bg-white p-6 shadow-xs">
+                          <Icon className="h-6 w-6 text-[#5A6344] mb-4" />
+                          <p className="text-2xl font-black">{stat.value}</p>
+                          <p className="mt-1 text-xs text-neutral-500">{stat.label}</p>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </section>
+
+              {/* FEATURED COLLECTOR REVIEWS (FROM CMS) */}
+              {featuredTestimonials.length > 0 && (
+                <section className="mx-auto max-w-7xl px-6 py-16 md:px-12 space-y-8">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#5A6344]">
+                        Collector Voices
+                      </span>
+                      <h2 className="mt-1 text-2xl md:text-4xl font-black">
+                        Carried With Purpose
+                      </h2>
+                    </div>
+                    <Link
+                      href="/testimonials"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest hover:underline"
+                    >
+                      All Reviews <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                    {featuredTestimonials.map((t) => (
+                      <div
+                        key={t._id}
+                        className="rounded-3xl bg-white p-6 border border-black/10 flex flex-col justify-between gap-4"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex gap-1 text-[#D4AF37]">
+                            {Array.from({ length: t.rating || 5 }).map((_, i) => (
+                              <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                            ))}
+                          </div>
+                          <p className="text-sm text-neutral-700 italic leading-relaxed">
+                            “{t.quote}”
+                          </p>
+                        </div>
+                        <div className="text-xs text-neutral-500 border-t border-black/5 pt-3">
+                          <strong className="text-[#16171A]">{t.customerName}</strong>
+                          {t.customerLocation ? ` · ${t.customerLocation}` : ''}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* FEATURED JOURNAL INSIGHTS (FROM CMS) */}
+              {featuredArticles.length > 0 && (
+                <section className="mx-auto max-w-7xl px-6 pb-20 md:px-12 space-y-8">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.25em] text-[#5A6344]">
+                        <BookOpen className="h-3.5 w-3.5" /> Journal &amp; Material Notes
+                      </span>
+                      <h2 className="mt-1 text-2xl md:text-4xl font-black">
+                        Latest From the Atelier
+                      </h2>
+                    </div>
+                    <Link
+                      href="/blog"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest hover:underline"
+                    >
+                      Read All Essays <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                    {featuredArticles.map((art) => (
+                      <Link
+                        key={art._id}
+                        href={`/blog/${art.slug}`}
+                        className="group rounded-3xl bg-white p-6 border border-black/10 hover:border-[#132617]/40 transition space-y-3"
+                      >
+                        <span className="rounded-full bg-[#E6EBE0] text-[#132617] px-2.5 py-0.5 text-[10px] font-bold uppercase">
+                          {art.category}
+                        </span>
+                        <h3 className="text-base font-black leading-snug group-hover:underline">
+                          {art.title}
+                        </h3>
+                        <p className="text-xs text-neutral-600 line-clamp-2">{art.excerpt}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               <Footer />
             </motion.div>

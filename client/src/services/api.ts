@@ -6,7 +6,7 @@ export async function apiFetch<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const token =
-    typeof window !== 'undefined' ? localStorage.getItem('vh_token') : null;
+    typeof window !== 'undefined' ? localStorage.getItem('TRV_token') : null;
 
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, {

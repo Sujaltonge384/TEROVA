@@ -1,13 +1,20 @@
 // client/src/app/contact/page.tsx
 'use client';
 
-import React, { useState } from 'react';
-import { CheckCircle2, Mail, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 
 export default function ContactPage() {
+  const [cmsContact, setCmsContact] = useState<any>({});
+  const [storeMeta, setStoreMeta] = useState<any>({
+    supportEmail: 'support@terova.in',
+    supportPhone: '+91 98765 43210',
+    grievanceOfficer: 'Compliance Desk — TEROVA Atelier',
+  });
+
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -18,6 +25,15 @@ export default function ContactPage() {
   const [ticket, setTicket] = useState<any>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    apiFetch<{ siteContent: any; storeMeta: any }>('/cms/site')
+      .then((res) => {
+        if (res.siteContent?.contact) setCmsContact(res.siteContent.contact);
+        if (res.storeMeta) setStoreMeta(res.storeMeta);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,39 +53,69 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[#F6F4EF] text-[#16171A]">
+    <div className="min-h-screen flex flex-col justify-between bg-[#F7F5EE] text-[#1D2921]">
       <Navbar />
       <main className="mx-auto w-full max-w-5xl flex-1 pt-28 pb-20 px-6 md:px-12">
         <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#5A6344]">
-          Client Care &amp; Grievance Redressal
+          {cmsContact.heroEyebrow || 'CONCIERGE & GRIEVANCE DESK'}
         </span>
-        <h1 className="mt-2 text-4xl font-black md:text-5xl">Contact &amp; Support</h1>
+        <h1 className="mt-2 text-4xl font-black md:text-5xl text-[#132617]">
+          {cmsContact.heroTitle || 'Contact & Support'}
+        </h1>
+        {cmsContact.heroSubtitle && (
+          <p className="mt-3 max-w-2xl text-sm text-neutral-600 leading-relaxed">
+            {cmsContact.heroSubtitle}
+          </p>
+        )}
 
         <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="lg:col-span-5 space-y-6">
-            <div className="rounded-3xl bg-white p-6 shadow-xs space-y-3 text-sm">
-              <h2 className="flex items-center gap-2 font-extrabold text-base">
+            <div className="rounded-3xl bg-white p-6 border border-black/10 shadow-2xs space-y-3 text-sm">
+              <h2 className="flex items-center gap-2 font-extrabold text-base text-[#132617]">
                 <Mail className="h-4 w-4 text-[#5A6344]" /> Customer Care
               </h2>
-              <p className="text-neutral-600">Email: support@terova.in</p>
-              <p className="text-neutral-600">Hours: Mon–Sat, 10:00 AM – 6:30 PM IST</p>
-              <p className="text-xs text-neutral-500">
-                Acknowledgement within 48 hours; resolution within 30 days under Consumer Protection (E-Commerce) Rules, 2020.
+              <p className="text-neutral-600">Support: {storeMeta.supportEmail}</p>
+              {storeMeta.supportPhone && (
+                <p className="flex items-center gap-2 text-neutral-600">
+                  <Phone className="h-3.5 w-3.5 text-[#5A6344]" /> {storeMeta.supportPhone}
+                </p>
+              )}
+              <p className="text-neutral-600">
+                {cmsContact.studioHours || 'Mon–Sat, 10:00 AM – 6:30 PM IST'}
               </p>
+              {cmsContact.studioAddress && (
+                <p className="flex items-start gap-2 text-xs text-neutral-600 pt-1">
+                  <MapPin className="h-4 w-4 shrink-0 text-[#5A6344]" />
+                  <span>{cmsContact.studioAddress}</span>
+                </p>
+              )}
+              <div className="pt-2 border-t border-black/5 text-xs text-neutral-500 space-y-1">
+                {cmsContact.pressEmail && <p>Press: {cmsContact.pressEmail}</p>}
+                {cmsContact.wholesaleEmail && <p>B2B &amp; Gifting: {cmsContact.wholesaleEmail}</p>}
+                <p>
+                  {cmsContact.responseSlaText ||
+                    'Acknowledgement within 48 hours; resolution within 30 days under Consumer Protection (E-Commerce) Rules, 2020.'}
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-3xl bg-[#16171A] text-[#F5F2EB] p-6 space-y-2 text-xs">
+            <div className="rounded-3xl bg-[#132617] text-[#F7F5EE] p-6 space-y-2 text-xs">
               <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#D4AF37]">
                 <ShieldCheck className="h-4 w-4" /> Legal Entity &amp; Grievance Officer
               </h2>
-              <p><strong>Seller Entity:</strong> TEROVA Atelier *(Update registered legal entity before go-live)*</p>
-              <p><strong>Grievance Officer:</strong> Compliance Officer, Verdant Hide</p>
+              <p><strong>Platform Entity:</strong> TEROVA Atelier</p>
+              <p>
+                <strong>Officer:</strong>{' '}
+                {cmsContact.grievanceOfficerName || storeMeta.grievanceOfficer}
+              </p>
+              {cmsContact.grievanceOfficerRole && (
+                <p><strong>Designation:</strong> {cmsContact.grievanceOfficerRole}</p>
+              )}
               <p><strong>Grievance Email:</strong> grievance@terova.in</p>
-              <p><strong>Registered Office:</strong> [Registered Business Address, India]</p>
             </div>
           </div>
 
-          <div className="lg:col-span-7 rounded-3xl bg-white p-6 md:p-8 shadow-xs">
+          <div className="lg:col-span-7 rounded-3xl bg-white p-6 md:p-8 border border-black/10 shadow-2xs">
             {ticket ? (
               <div className="py-10 text-center space-y-4">
                 <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
@@ -119,7 +165,7 @@ export default function ContactPage() {
                     name="orderNumber"
                     value={form.orderNumber}
                     onChange={(e) => setForm({ ...form, orderNumber: e.target.value })}
-                    placeholder="Order # (optional, e.g. VH-123456)"
+                    placeholder="Order # (optional, e.g. TRV-123456)"
                     className="rounded-xl border border-black/15 px-4 py-3 outline-none"
                   />
                 </div>
@@ -136,7 +182,7 @@ export default function ContactPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-full bg-[#16171A] py-3.5 text-xs font-bold uppercase tracking-widest text-white"
+                  className="w-full rounded-full bg-[#132617] py-3.5 text-xs font-bold uppercase tracking-widest text-white"
                 >
                   {submitting ? 'Submitting...' : 'Submit Ticket'}
                 </button>
@@ -148,4 +194,4 @@ export default function ContactPage() {
       <Footer />
     </div>
   );
-}   
+}

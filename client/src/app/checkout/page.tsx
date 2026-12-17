@@ -1,7 +1,7 @@
 // client/src/app/checkout/page.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 import {
@@ -30,6 +30,13 @@ declare global {
 export default function CheckoutPage() {
   const { user, cart, cartTotal, clearCart, setIsProfileOpen, showToast } = useStore();
 
+  const [storeRules, setStoreRules] = useState({
+    freeShippingThreshold: 999,
+    flatShippingFee: 99,
+    codEnabled: true,
+    razorpayEnabled: true,
+  });
+
   const [address, setAddress] = useState({
     fullName: user?.name || '',
     phone: user?.phone || '',
@@ -48,7 +55,41 @@ export default function CheckoutPage() {
   const [placing, setPlacing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<any>(null);
 
-  const finalTotal = Math.max(0, cartTotal - (appliedCoupon?.discount || 0));
+  useEffect(() => {
+    apiFetch<{ storeMeta: any }>('/cms/site')
+      .then((res) => {
+        if (res.storeMeta) {
+          const rules = {
+            freeShippingThreshold: res.storeMeta.freeShippingThreshold ?? 999,
+            flatShippingFee: res.storeMeta.flatShippingFee ?? 99,
+            codEnabled: res.storeMeta.codEnabled !== false,
+            razorpayEnabled: res.storeMeta.razorpayEnabled !== false,
+          };
+          setStoreRules(rules);
+          if (!rules.razorpayEnabled && rules.codEnabled) {
+            setPaymentMethod('COD');
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      setAddress((prev) => ({
+        ...prev,
+        fullName: prev.fullName || user.name || '',
+        phone: prev.phone || user.phone || '',
+      }));
+    }
+  }, [user]);
+
+  const shippingFee =
+    cartTotal >= storeRules.freeShippingThreshold ? 0 : storeRules.flatShippingFee;
+  const finalTotal = Math.max(
+    0,
+    cartTotal - (appliedCoupon?.discount || 0) + shippingFee
+  );
 
   const validateAddress = () => {
     if (address.fullName.trim().length < 2) return 'Please enter your full name.';
@@ -83,7 +124,7 @@ export default function CheckoutPage() {
     }
   };
 
-  const finalizeOrder = async (payMethod: string, paymentDetails?: any) => {
+  const finalizeOrder = async (payMethod: 'ONLINE' | 'COD', paymentDetails?: any) => {
     const payload = {
       items: cart.map((i) => ({
         productId: i.productId,
@@ -125,7 +166,9 @@ export default function CheckoutPage() {
     }
 
     if (!agreedToPolicy) {
-      setError('Please accept the Terms of Sale & Privacy Notice.');
+      const msg = 'Please accept the Terms of Sale, Privacy Notice, and Return Policy.';
+      setError(msg);
+      showToast(msg, 'error');
       return;
     }
 
@@ -159,29 +202,25 @@ export default function CheckoutPage() {
 
       const rzpKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
 
-      // Handle fallback mode if Razorpay is not configured on frontend
-      if (payOrder.sandbox || !rzpKey || typeof window.Razorpay === 'undefined') {
-        await finalizeOrder('CARD', { sandbox: true, razorpay_order_id: payOrder.razorpayOrderId });
+      // Local dev sandbox only (rejected in production by backend)
+      if (payOrder.sandbox) {
+        await finalizeOrder('ONLINE', { razorpay_order_id: payOrder.razorpayOrderId });
         return;
       }
 
-      if (!agreedToPolicy) {
-  const msg = 'Please accept the Terms of Sale, Privacy Notice, and Return Policy before proceeding.';
-  setError(msg);
-  showToast(msg, 'error');
-  return;
-}
+      if (!rzpKey || typeof window.Razorpay === 'undefined') {
+        throw new Error('Payment gateway failed to load. Please refresh and try again.');
+      }
 
       const options = {
         key: rzpKey,
-        amount: payOrder.amount, // in paise
+        amount: payOrder.amount,
         currency: payOrder.currency || 'INR',
         name: 'TEROVA Atelier',
         description: 'Plant-Based Bio-Leather Carry Order',
-        image: '/icon.svg',
+        image: '/images/terova-icon.png',
         order_id: payOrder.razorpayOrderId,
         handler: async (response: any) => {
-          // Response contains real: razorpay_payment_id, razorpay_order_id, razorpay_signature
           try {
             await finalizeOrder('ONLINE', {
               razorpay_order_id: response.razorpay_order_id,
@@ -290,7 +329,7 @@ export default function CheckoutPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            {/* Left Column: Delivery Address & Payment Selection */}
+            {/* Left Column */}
             <form onSubmit={handlePlaceOrder} className="lg:col-span-7 space-y-8">
               <div>
                 <h1 className="text-3xl font-black">Checkout</h1>
@@ -446,75 +485,88 @@ export default function CheckoutPage() {
                 </h2>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('ONLINE')}
-                    className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
-                      paymentMethod === 'ONLINE'
-                        ? 'border-[#163C30] bg-[#163C30] text-white shadow-md'
-                        : 'border-black/15 hover:bg-neutral-50 text-[#16171A]'
-                    }`}
-                  >
-                    <Lock className="h-5 w-5 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-extrabold text-sm">Online Payment</p>
-                      <p className={`text-xs mt-0.5 ${paymentMethod === 'ONLINE' ? 'text-neutral-300' : 'text-neutral-500'}`}>
-                        UPI (GPay, PhonePe, Paytm, QR), Debit/Credit Cards &amp; Netbanking
-                      </p>
-                    </div>
-                  </button>
+                  {storeRules.razorpayEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('ONLINE')}
+                      className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
+                        paymentMethod === 'ONLINE'
+                          ? 'border-[#163C30] bg-[#163C30] text-white shadow-md'
+                          : 'border-black/15 hover:bg-neutral-50 text-[#16171A]'
+                      }`}
+                    >
+                      <Lock className="h-5 w-5 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-extrabold text-sm">Online Payment</p>
+                        <p
+                          className={`text-xs mt-0.5 ${
+                            paymentMethod === 'ONLINE' ? 'text-neutral-300' : 'text-neutral-500'
+                          }`}
+                        >
+                          UPI (GPay, PhonePe, Paytm, QR), Debit/Credit Cards &amp; Netbanking
+                        </p>
+                      </div>
+                    </button>
+                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('COD')}
-                    className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
-                      paymentMethod === 'COD'
-                        ? 'border-[#163C30] bg-[#163C30] text-white shadow-md'
-                        : 'border-black/15 hover:bg-neutral-50 text-[#16171A]'
-                    }`}
-                  >
-                    <Banknote className="h-5 w-5 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-extrabold text-sm">Cash on Delivery (COD)</p>
-                      <p className={`text-xs mt-0.5 ${paymentMethod === 'COD' ? 'text-neutral-300' : 'text-neutral-500'}`}>
-                        Pay with cash or UPI upon delivery to your doorstep
-                      </p>
-                    </div>
-                  </button>
+                  {storeRules.codEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('COD')}
+                      className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
+                        paymentMethod === 'COD'
+                          ? 'border-[#163C30] bg-[#163C30] text-white shadow-md'
+                          : 'border-black/15 hover:bg-neutral-50 text-[#16171A]'
+                      }`}
+                    >
+                      <Banknote className="h-5 w-5 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-extrabold text-sm">Cash on Delivery (COD)</p>
+                        <p
+                          className={`text-xs mt-0.5 ${
+                            paymentMethod === 'COD' ? 'text-neutral-300' : 'text-neutral-500'
+                          }`}
+                        >
+                          Pay with cash or UPI upon delivery to your doorstep
+                        </p>
+                      </div>
+                    </button>
+                  )}
                 </div>
               </section>
 
               {/* Legal Policy Consent */}
               <label className="flex items-start gap-3 text-xs text-neutral-600 cursor-pointer select-none">
-  <input
-    id="chk-policy"
-    name="agreedToPolicy"
-    type="checkbox"
-    checked={agreedToPolicy}
-    onChange={(e) => setAgreedToPolicy(e.target.checked)}
-    className="sr-only"
-  />
-  <span
-    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition ${
-      agreedToPolicy
-        ? 'border-[#132617] bg-[#132617] text-white'
-        : 'border-black/30 bg-white text-transparent'
-    }`}
-  >
-    <Check className="h-3.5 w-3.5 stroke-[3]" />
-  </span>
-  <span>
-    I agree to the{' '}
-    <Link href="/privacy-terms" className="underline font-semibold text-black">
-      Terms of Sale &amp; Privacy Notice
-    </Link>{' '}
-    and{' '}
-    <Link href="/shipping-returns" className="underline font-semibold text-black">
-      Shipping &amp; 14-Day Return Policy
-    </Link>
-    . <strong className="text-rose-600">*</strong>
-  </span>
-</label>
+                <input
+                  id="chk-policy"
+                  name="agreedToPolicy"
+                  type="checkbox"
+                  checked={agreedToPolicy}
+                  onChange={(e) => setAgreedToPolicy(e.target.checked)}
+                  className="sr-only"
+                />
+                <span
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition ${
+                    agreedToPolicy
+                      ? 'border-[#132617] bg-[#132617] text-white'
+                      : 'border-black/30 bg-white text-transparent'
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5 stroke-[3]" />
+                </span>
+                <span>
+                  I agree to the{' '}
+                  <Link href="/privacy-terms" className="underline font-semibold text-black">
+                    Terms of Sale &amp; Privacy Notice
+                  </Link>{' '}
+                  and{' '}
+                  <Link href="/shipping-returns" className="underline font-semibold text-black">
+                    Shipping &amp; 14-Day Return Policy
+                  </Link>
+                  . <strong className="text-rose-600">*</strong>
+                </span>
+              </label>
+
               <button
                 type="submit"
                 disabled={placing}
@@ -610,7 +662,11 @@ export default function CheckoutPage() {
                   )}
                   <div className="flex justify-between text-neutral-500">
                     <span>Express Delivery</span>
-                    <span className="text-emerald-700 font-semibold">Free</span>
+                    {shippingFee === 0 ? (
+                      <span className="text-emerald-700 font-semibold">Free</span>
+                    ) : (
+                      <span>₹{shippingFee.toLocaleString('en-IN')}</span>
+                    )}
                   </div>
                   <div className="flex justify-between text-lg font-black pt-2 border-t border-black/10">
                     <span>Payable Total</span>

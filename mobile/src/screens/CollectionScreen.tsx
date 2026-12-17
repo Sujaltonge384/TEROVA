@@ -168,7 +168,7 @@ export default function CollectionScreen({ navigation, route }: any) {
         renderItem={({ item }) => {
           const v = item.variants?.[0];
           const sellerLabel =
-            !item.vendorName || item.vendorName === 'Verdant Hide House'
+            !item.vendorName || item.vendorName === 'Terova House'
               ? 'TEROVA Atelier'
               : item.vendorName;
           return (

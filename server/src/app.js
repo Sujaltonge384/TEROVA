@@ -14,13 +14,24 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet());
 
-// 2. Production CORS (supports Vercel production + preview URLs + localhost)
+// 2. Strict Production CORS (no blanket *.vercel.app wildcard)
+const extraOrigins = (process.env.ADDITIONAL_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
 const allowedOrigins = [
   process.env.CLIENT_URL?.replace(/\/$/, ''),
   'https://verdant-hide.vercel.app',
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
+  ...extraOrigins,
+  ...(process.env.NODE_ENV !== 'production'
+    ? ['http://localhost:3000', 'http://127.0.0.1:3000']
+    : []),
 ].filter(Boolean);
+
+const previewOriginRegex = process.env.VERCEL_PREVIEW_REGEX
+  ? new RegExp(process.env.VERCEL_PREVIEW_REGEX)
+  : null;
 
 app.use(
   cors({
@@ -28,7 +39,7 @@ app.use(
       if (
         !origin ||
         allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app')
+        (previewOriginRegex && previewOriginRegex.test(origin))
       ) {
         callback(null, true);
       } else {
@@ -41,12 +52,23 @@ app.use(
   })
 );
 
-// 3. Cap payload size to prevent DoS
-app.use(express.json({ limit: '10kb' }));
+// 3. Cap payload size & capture rawBody for webhook HMAC checks
+const captureRawBody = (req, res, buf) => {
+  if (buf && buf.length) {
+    req.rawBody = buf.toString('utf8');
+  }
+};
 
-// 4. Custom NoSQL Injection Sanitizer (strips $ and . keys recursively)
+app.use('/api/v1/cms', express.json({ limit: '250kb', verify: captureRawBody }));
+app.use(express.json({ limit: '10kb', verify: captureRawBody }));
+
+// 4. Recursive NoSQL Injection Sanitizer (body, params, AND query)
 const sanitizeObject = (obj) => {
   if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) {
+    obj.forEach((item) => sanitizeObject(item));
+    return obj;
+  }
   for (const key of Object.keys(obj)) {
     if (key.startsWith('$') || key.includes('.')) {
       delete obj[key];
@@ -56,23 +78,50 @@ const sanitizeObject = (obj) => {
   }
   return obj;
 };
+
 app.use((req, res, next) => {
-  if (req.body) sanitizeObject(req.body);
-  if (req.params) sanitizeObject(req.params);
+  try {
+    if (req.body) sanitizeObject(req.body);
+    if (req.params) sanitizeObject(req.params);
+    if (req.query) sanitizeObject(req.query);
+  } catch {
+    // Ignore immutable getter edge cases
+  }
   next();
 });
 
-// 5. General & Strict Auth Rate Limiters
+// 5. Layered Rate Limiters
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }));
+
+const authBruteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: {
+    success: false,
+    message: 'Too many authentication attempts. Try again in 15 minutes.',
+  },
+});
+
+app.use('/api/v1/auth/login', authBruteLimiter);
+app.use('/api/v1/auth/register', authBruteLimiter);
+app.use('/api/v1/auth/forgot-password', authBruteLimiter);
+app.use('/api/v1/auth/reset-password', authBruteLimiter);
+
 app.use(
-  '/api/v1/auth',
+  '/api/v1/support',
   rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 20,
-    message: {
-      success: false,
-      message: 'Too many login attempts. Try again in 15 minutes.',
-    },
+    max: 25,
+    message: { success: false, message: 'Too many support requests. Please wait.' },
+  })
+);
+
+app.use(
+  '/api/v1/orders',
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 40,
+    message: { success: false, message: 'Too many order requests. Please slow down.' },
   })
 );
 
@@ -91,6 +140,9 @@ app.use('/api/v1/admin', require('./routes/adminRoutes'));
 app.use('/api/v1/coupons', require('./routes/couponRoutes'));
 app.use('/api/v1/support', require('./routes/supportRoutes'));
 app.use('/api/v1/vendor', require('./routes/vendorRoutes'));
+app.use('/api/v1/cms', require('./routes/cmsRoutes'));
+app.use('/api/v1/newsletter', require('./routes/newsletterRoutes'));
+
 app.use(errorHandler);
 
 module.exports = app;

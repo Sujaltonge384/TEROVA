@@ -39,7 +39,7 @@ const splashSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="
   <g transform="translate(192,120) scale(0.62)">
     ${leafPaths}
   </g>
-  <text x="512" y="760" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="64" letter-spacing="14" fill="#F5F2EB">VERDANT HIDE</text>
+  <text x="512" y="760" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="64" letter-spacing="14" fill="#F5F2EB">Terova</text>
   <text x="512" y="820" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="24" letter-spacing="8" fill="#D4AF37">PLANT-BASED CARRY</text>
 </svg>`;
 

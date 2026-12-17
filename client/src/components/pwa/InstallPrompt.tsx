@@ -15,7 +15,7 @@ export default function InstallPrompt() {
 
   useEffect(() => {
     // Check if dismissed within the last 3 days
-    const dismissedAt = localStorage.getItem('vh_apk_dismissed');
+    const dismissedAt = localStorage.getItem('TRV_apk_dismissed');
     if (dismissedAt && Date.now() - Number(dismissedAt) < 3 * 24 * 60 * 60 * 1000) {
       return;
     }
@@ -37,7 +37,7 @@ export default function InstallPrompt() {
 
   const handleDismiss = () => {
     setVisible(false);
-    localStorage.setItem('vh_apk_dismissed', Date.now().toString());
+    localStorage.setItem('TRV_apk_dismissed', Date.now().toString());
   };
 
   if (!visible) return null;
@@ -172,7 +172,7 @@ export default function InstallPrompt() {
 
               <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-900 border border-amber-200">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700" />
-                <span>Verified safe &amp; official release from Verdant Hide.</span>
+                <span>Verified safe &amp; official release from Terova.</span>
               </div>
 
               <button

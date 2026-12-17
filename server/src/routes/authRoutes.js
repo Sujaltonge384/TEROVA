@@ -3,8 +3,7 @@ const router = require('express').Router();
 const { z } = require('zod');
 const validate = require('../middleware/validate');
 const { protect } = require('../middleware/authMiddleware');
-const { register, login, getMe } = require('../controllers/authController');
-
+const { register, login, logout, forgotPassword, resetPassword, getMe } = require('../controllers/authController');
 const registerSchema = z.object({
   name: z.string().min(2, 'Full name is required'),
   email: z.string().email('Enter a valid email'),
@@ -24,5 +23,8 @@ const loginSchema = z.object({
 router.post('/register', validate(registerSchema), register);
 router.post('/login', validate(loginSchema), login);
 router.get('/me', protect, getMe);
+router.post('/logout', protect, logout);
+router.post('/forgot-password', forgotPassword);
+router.post('/reset-password', resetPassword);
 
 module.exports = router;

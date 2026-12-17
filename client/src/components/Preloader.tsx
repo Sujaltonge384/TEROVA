@@ -68,6 +68,7 @@ export default function Preloader({ onComplete }: { onComplete: () => void }) {
           <p className="mt-2.5 text-[11px] uppercase tracking-[0.28em] text-[#D4AF37]">
             Luxury · Conscious · Timeless
           </p>
+          
           <div className="mt-8 flex items-center gap-4">
             <div className="h-[2px] w-40 overflow-hidden bg-white/15">
               <motion.div

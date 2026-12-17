@@ -16,7 +16,7 @@ exports.createTicket = asyncHandler(async (req, res) => {
 
   sendEmailSafe({
     to: email,
-    subject: `[${ticket.caseNumber}] Support Request Received — Verdant Hide`,
+    subject: `[${ticket.caseNumber}] Support Request Received — Terova`,
     html: `<p>Hi ${name},</p><p>We have received your request (${topic}) under reference <strong>${ticket.caseNumber}</strong>. Our Grievance & Client Care team acknowledges enquiries within 48 hours.</p>`,
   });
 

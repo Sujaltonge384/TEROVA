@@ -193,7 +193,7 @@ export default function VendorPortalPage() {
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const token = localStorage.getItem('vh_token');
+      const token = localStorage.getItem('TRV_token');
       const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
       const res = await fetch(`${apiBase}/vendor/upload-doc`, {
         method: 'POST',
@@ -323,7 +323,7 @@ export default function VendorPortalPage() {
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const token = localStorage.getItem('vh_token');
+      const token = localStorage.getItem('TRV_token');
       const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
       const res = await fetch(`${apiBase}/vendor/upload`, {
         method: 'POST',

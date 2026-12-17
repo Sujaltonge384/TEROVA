@@ -3,6 +3,7 @@ const router = require('express').Router();
 const { z } = require('zod');
 const validate = require('../middleware/validate');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { razorpayWebhook } = require('../controllers/orderController');
 const {
   createPaymentOrder,
   createOrder,
@@ -10,6 +11,7 @@ const {
   getAllOrders,
   updateOrderStatus,
   requestReturnOrCancel,
+  getOrderInvoice,
 } = require('../controllers/orderController');
 
 const placeOrderSchema = z.object({
@@ -42,5 +44,7 @@ router.get('/my-orders', protect, getMyOrders);
 router.get('/', protect, adminOnly, getAllOrders);
 router.patch('/:id/status', protect, adminOnly, updateOrderStatus);
 router.post('/:id/return-request', protect, requestReturnOrCancel);
+router.post('/webhook/razorpay', razorpayWebhook);
+router.get('/:id/invoice', protect, getOrderInvoice);
 
 module.exports = router;

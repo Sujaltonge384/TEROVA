@@ -38,7 +38,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Deep matte obsidian finish paired with brushed antique brass clasps.',
         colorHex: '#1A1B1E',
         imageUrl: '/images/backpack.png',
-        sku: 'VH-BP-OBS',
+        sku: 'TRV-BP-OBS',
         stock: 20,
         theme: {
           bg: '#16171A',
@@ -56,7 +56,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Botanical olive-sage tint inspired by highland pine canopies.',
         colorHex: '#556347',
         imageUrl: '/images/backpack.png',
-        sku: 'VH-BP-SAG',
+        sku: 'TRV-BP-SAG',
         stock: 14,
         theme: {
           bg: '#E2E8DA',
@@ -74,7 +74,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Rich fermented-grape burgundy tone with warm champagne hardware.',
         colorHex: '#63262E',
         imageUrl: '/images/backpack.png',
-        sku: 'VH-BP-BOR',
+        sku: 'TRV-BP-BOR',
         stock: 9,
         theme: {
           bg: '#321419',
@@ -119,7 +119,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Sun-baked desert cognac grain with solid brass rivets.',
         colorHex: '#8C4A27',
         imageUrl: '/images/duffle.png',
-        sku: 'VH-DF-COG',
+        sku: 'TRV-DF-COG',
         stock: 15,
         theme: {
           bg: '#EFE1D3',
@@ -137,7 +137,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Dark roasted cacao hue engineered for understated night flights.',
         colorHex: '#332018',
         imageUrl: '/images/duffle.png',
-        sku: 'VH-DF-ESP',
+        sku: 'TRV-DF-ESP',
         stock: 11,
         theme: {
           bg: '#231712',
@@ -155,7 +155,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Warm limestone neutral with tonal stitch detailing.',
         colorHex: '#C7B097',
         imageUrl: '/images/duffle.png',
-        sku: 'VH-DF-SND',
+        sku: 'TRV-DF-SND',
         stock: 12,
         theme: {
           bg: '#F4EFE6',
@@ -200,7 +200,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Deep oceanic navy shell framed with espresso bio-leather corner armor.',
         colorHex: '#203254',
         imageUrl: '/images/suitcase.png',
-        sku: 'VH-TR-NVY',
+        sku: 'TRV-TR-NVY',
         stock: 10,
         theme: {
           bg: '#D7E0EC',
@@ -218,7 +218,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Heritage British racing green with warm tan bridle straps.',
         colorHex: '#244234',
         imageUrl: '/images/suitcase.png',
-        sku: 'VH-TR-FOR',
+        sku: 'TRV-TR-FOR',
         stock: 8,
         theme: {
           bg: '#162920',
@@ -236,7 +236,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Monochrome matte slate engineered for minimalist frequent flyers.',
         colorHex: '#3B4048',
         imageUrl: '/images/suitcase.png',
-        sku: 'VH-TR-SLT',
+        sku: 'TRV-TR-SLT',
         stock: 12,
         theme: {
           bg: '#E4E6EA',
@@ -281,7 +281,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Burnished chestnut patina with solid antique brass clasp.',
         colorHex: '#6E371B',
         imageUrl: '/images/briefcase.png',
-        sku: 'VH-BR-CHS',
+        sku: 'TRV-BR-CHS',
         stock: 18,
         theme: {
           bg: '#3B2114',
@@ -299,7 +299,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Light toasted-almond bio-leather for bright studio days.',
         colorHex: '#B68963',
         imageUrl: '/images/briefcase.png',
-        sku: 'VH-BR-ALM',
+        sku: 'TRV-BR-ALM',
         stock: 13,
         theme: {
           bg: '#F2E7DA',
@@ -317,7 +317,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Architectural jet-black silhouette with gunmetal clasp.',
         colorHex: '#18181A',
         imageUrl: '/images/briefcase.png',
-        sku: 'VH-BR-NOI',
+        sku: 'TRV-BR-NOI',
         stock: 16,
         theme: {
           bg: '#141416',
@@ -362,7 +362,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Signature contrast stitching uniting deep marine and caramel corn-leather.',
         colorHex: '#1D2D44',
         imageUrl: '/images/wallet.png',
-        sku: 'VH-WL-NVT',
+        sku: 'TRV-WL-NVT',
         stock: 30,
         theme: {
           bg: '#DCE6F2',
@@ -380,7 +380,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Earthy clay-red exterior accented with raw oat-cream trim.',
         colorHex: '#9E4B36',
         imageUrl: '/images/wallet.png',
-        sku: 'VH-WL-TER',
+        sku: 'TRV-WL-TER',
         stock: 22,
         theme: {
           bg: '#F3DFD6',
@@ -398,7 +398,7 @@ const SEED_PRODUCTS = [
         variantNote: 'Muted sage exterior paired with stealth charcoal card slots.',
         colorHex: '#4E5D42',
         imageUrl: '/images/wallet.png',
-        sku: 'VH-WL-OLV',
+        sku: 'TRV-WL-OLV',
         stock: 25,
         theme: {
           bg: '#DFE6D8',
@@ -440,7 +440,7 @@ const SEED_PRODUCTS = [
         colorName: 'Chestnut Cognac',
         colorHex: '#6E371B',
         imageUrl: '/images/briefcase.png',
-        sku: 'VH-TT-CHS',
+        sku: 'TRV-TT-CHS',
         stock: 14,
         theme: { bg: '#EFE1D3', text: '#2B1810', mutedText: '#6E4F40', accent: '#8C4A27', buttonBg: '#2B1810', buttonText: '#EFE1D3', isDark: false },
       },
@@ -448,7 +448,7 @@ const SEED_PRODUCTS = [
         colorName: 'Obsidian Noir',
         colorHex: '#18181A',
         imageUrl: '/images/backpack.png',
-        sku: 'VH-TT-OBS',
+        sku: 'TRV-TT-OBS',
         stock: 10,
         theme: { bg: '#16171A', text: '#F5F2EB', mutedText: '#A8A59E', accent: '#D4AF37', buttonBg: '#F5F2EB', buttonText: '#16171A', isDark: true },
       },
@@ -482,7 +482,7 @@ const SEED_PRODUCTS = [
         colorName: 'Stealth Charcoal',
         colorHex: '#1C1D21',
         imageUrl: '/images/backpack.png',
-        sku: 'VH-RT-CHR',
+        sku: 'TRV-RT-CHR',
         stock: 12,
         theme: { bg: '#16171A', text: '#F5F2EB', mutedText: '#A8A59E', accent: '#D4AF37', buttonBg: '#F5F2EB', buttonText: '#16171A', isDark: true },
       },
@@ -516,7 +516,7 @@ const SEED_PRODUCTS = [
         colorName: 'Midnight & Tan',
         colorHex: '#1D2D44',
         imageUrl: '/images/wallet.png',
-        sku: 'VH-AC-PAS',
+        sku: 'TRV-AC-PAS',
         stock: 40,
         theme: { bg: '#162133', text: '#F4EFE6', mutedText: '#9DB0C9', accent: '#D6A066', buttonBg: '#D6A066', buttonText: '#162133', isDark: true },
       },
