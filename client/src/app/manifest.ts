@@ -3,15 +3,15 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/',
     name: 'TEROVA — Luxury · Conscious · Timeless',
     short_name: 'TEROVA',
     description: 'Cruelty-free botanical leather bags & everyday carry accessories.',
     start_url: '/',
-    display: 'standalone',
-    orientation: 'portrait',
-    background_color: '#F6F4EF',
-    theme_color: '#132617',
     scope: '/',
+    display: 'standalone',
+    background_color: '#EAE3D6',
+    theme_color: '#182918',
     icons: [
       {
         src: '/icons/icon-192.png',
@@ -24,17 +24,6 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: '512x512',
         type: 'image/png',
         purpose: 'any',
-      },
-      {
-        src: '/icons/icon-maskable.png',
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'maskable',
-      },
-      {
-        src: '/icon.svg',
-        sizes: 'any',
-        type: 'image/svg+xml',
       },
     ],
   };

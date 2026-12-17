@@ -22,6 +22,8 @@ const extraOrigins = (process.env.ADDITIONAL_ALLOWED_ORIGINS || '')
 
 const allowedOrigins = [
   process.env.CLIENT_URL?.replace(/\/$/, ''),
+  'https://www.terovaa.cv',
+  'https://terovaa.cv',
   'https://verdant-hide.vercel.app',
   ...extraOrigins,
   ...(process.env.NODE_ENV !== 'production'

@@ -3,36 +3,79 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Download, X, Share, PlusSquare, Sparkles, Leaf, CheckCircle2, ShieldAlert } from 'lucide-react';
+import {
+  Download,
+  X,
+  Share,
+  PlusSquare,
+  Sparkles,
+  Leaf,
+  CheckCircle2,
+  ShieldAlert,
+  Smartphone,
+} from 'lucide-react';
 
-// 👇 PASTE YOUR GITHUB RELEASE OR EXPO DIRECT APK URL HERE 👇
- const APK_DOWNLOAD_URL = '/TEROVA.apk';
+const APK_DOWNLOAD_URL = '/TEROVA.apk';
 
 export default function InstallPrompt() {
   const [isIOS, setIsIOS] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [visible, setVisible] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
 
   useEffect(() => {
-    // Check if dismissed within the last 3 days
-    const dismissedAt = localStorage.getItem('TRV_apk_dismissed');
-    if (dismissedAt && Date.now() - Number(dismissedAt) < 3 * 24 * 60 * 60 * 1000) {
+    // Do not show if already running inside installed PWA standalone window
+    if (window.matchMedia('(display-mode: standalone)').matches) {
       return;
     }
 
     const ua = window.navigator.userAgent.toLowerCase();
     const isIOSDevice = /iphone|ipad|ipod/.test(ua) && !(window as any).MSStream;
+    const isAndroidDevice = /android/.test(ua);
     setIsIOS(isIOSDevice);
+    setIsAndroid(isAndroidDevice);
 
-    // Show banner after 2 seconds on mobile/tablet
-    const timer = setTimeout(() => setVisible(true), 2000);
-    return () => clearTimeout(timer);
+    const onBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      // Show even if dismissed earlier only if not dismissed in last 3 days
+      const dismissedAt = localStorage.getItem('TRV_apk_dismissed');
+      if (!dismissedAt || Date.now() - Number(dismissedAt) >= 3 * 24 * 60 * 60 * 1000) {
+        setVisible(true);
+      }
+    };
+
+    const onAppInstalled = () => {
+      setDeferredPrompt(null);
+      setVisible(false);
+    };
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    window.addEventListener('appinstalled', onAppInstalled);
+
+    // Fallback timer for iOS Safari & Android APK banner
+    const dismissedAt = localStorage.getItem('TRV_apk_dismissed');
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    if (!dismissedAt || Date.now() - Number(dismissedAt) >= 3 * 24 * 60 * 60 * 1000) {
+      timer = setTimeout(() => setVisible(true), 2000);
+    }
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
   }, []);
 
-  const handleDownloadApk = () => {
-    // Open APK link to start download
-    window.location.href = APK_DOWNLOAD_URL;
-    setShowGuideModal(true);
+  const handleInstallPwa = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setVisible(false);
+    }
+    setDeferredPrompt(null);
   };
 
   const handleDismiss = () => {
@@ -69,55 +112,73 @@ export default function InstallPrompt() {
               <div className="flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">
-                    Official Mobile App
+                    Official App Experience
                   </span>
                   <Sparkles className="h-3 w-3 text-[#D4AF37]" />
                 </div>
 
-                <h4 className="text-sm font-black text-white">Get TEROVA on Android</h4>
+                <h4 className="text-sm font-black text-white">Install TEROVA App</h4>
 
                 <p className="mt-0.5 text-xs text-neutral-400 leading-snug">
-                  Faster 60fps shopping, instant order tracking &amp; exclusive app offers.
+                  Faster shopping, instant order tracking &amp; home-screen access.
                 </p>
               </div>
             </div>
 
-           {/* Android / Desktop Instant Direct Download */}
-           {!isIOS ? (
-             <div className="mt-3.5 flex items-center gap-2">
-               <a
-                 href={APK_DOWNLOAD_URL}
-                 download="TEROVA.apk"
-                 onClick={() => setShowGuideModal(true)}
-                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#D4AF37] py-2.5 px-4 text-xs font-black uppercase tracking-wider text-[#16171A] transition hover:bg-[#e4be4a] active:scale-95 shadow-md"
-               >
-                 <Download className="h-4 w-4" />
-                 Download APK Directly
-               </a>
-               <button
-                 onClick={handleDismiss}
-                 className="rounded-full border border-white/20 px-3.5 py-2.5 text-xs font-bold text-neutral-400 hover:bg-white/5"
-               >
-                 Later
-               </button>
-             </div>
-           ) : (
-              /* iOS Instructions */
+            {isIOS ? (
               <div className="mt-3 rounded-2xl bg-white/5 p-3 text-[11px] text-neutral-300 space-y-1 border border-white/10">
                 <p className="font-bold text-white">iPhone / iPad users:</p>
                 <p>
-                  1. Tap <Share className="inline h-3.5 w-3.5 text-[#D4AF37]" /> <strong>Share</strong> in Safari
+                  1. Tap <Share className="inline h-3.5 w-3.5 text-[#D4AF37]" />{' '}
+                  <strong>Share</strong> in Safari
                 </p>
                 <p>
-                  2. Select <PlusSquare className="inline h-3.5 w-3.5 text-[#D4AF37]" /> <strong>Add to Home Screen</strong>
+                  2. Select <PlusSquare className="inline h-3.5 w-3.5 text-[#D4AF37]" />{' '}
+                  <strong>Add to Home Screen</strong>
                 </p>
+              </div>
+            ) : (
+              <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                {deferredPrompt && (
+                  <button
+                    type="button"
+                    onClick={handleInstallPwa}
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#D4AF37] py-2.5 px-4 text-xs font-black uppercase tracking-wider text-[#16171A] transition hover:bg-[#e4be4a] active:scale-95 shadow-md"
+                  >
+                    <Smartphone className="h-4 w-4" />
+                    Install PWA App
+                  </button>
+                )}
+
+                {(isAndroid || !deferredPrompt) && (
+                  <a
+                    href={APK_DOWNLOAD_URL}
+                    download="TEROVA.apk"
+                    onClick={() => setShowGuideModal(true)}
+                    className={`flex-1 inline-flex items-center justify-center gap-2 rounded-full py-2.5 px-4 text-xs font-black uppercase tracking-wider transition active:scale-95 shadow-md ${
+                      deferredPrompt
+                        ? 'border border-[#D4AF37]/60 text-[#D4AF37] hover:bg-white/5'
+                        : 'bg-[#D4AF37] text-[#16171A] hover:bg-[#e4be4a]'
+                    }`}
+                  >
+                    <Download className="h-4 w-4" />
+                    Download APK
+                  </a>
+                )}
+
+                <button
+                  onClick={handleDismiss}
+                  className="rounded-full border border-white/20 px-3.5 py-2.5 text-xs font-bold text-neutral-400 hover:bg-white/5"
+                >
+                  Later
+                </button>
               </div>
             )}
           </div>
         </motion.div>
       </AnimatePresence>
 
-      {/* REASSURING 3-STEP APK INSTALLATION GUIDE MODAL */}
+      {/* 3-STEP APK INSTALLATION GUIDE MODAL */}
       <AnimatePresence>
         {showGuideModal && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
@@ -132,7 +193,7 @@ export default function InstallPrompt() {
                   <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                   <h3 className="text-base font-black">Downloading APK...</h3>
                 </div>
-                <button onClick={() => setShowGuideModal(false)}>
+                <button onClick={() => setShowGuideModal(false)} aria-label="Close guide">
                   <X className="h-5 w-5" />
                 </button>
               </div>
@@ -147,7 +208,8 @@ export default function InstallPrompt() {
                     1
                   </span>
                   <p className="text-neutral-700">
-                    If your browser shows <strong>&ldquo;File might be harmful&rdquo;</strong>, tap <strong>&ldquo;Download anyway&rdquo;</strong> (standard Android notice for direct APKs).
+                    If your browser shows <strong>&ldquo;File might be harmful&rdquo;</strong>, tap{' '}
+                    <strong>&ldquo;Download anyway&rdquo;</strong>.
                   </p>
                 </div>
 
@@ -165,14 +227,15 @@ export default function InstallPrompt() {
                     3
                   </span>
                   <p className="text-neutral-700">
-                    Tap <strong>Install</strong> (if prompted, enable <em>&ldquo;Allow from this source&rdquo;</em> in your browser settings).
+                    Tap <strong>Install</strong> (if prompted, enable{' '}
+                    <em>&ldquo;Allow from this source&rdquo;</em> in your browser settings).
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-900 border border-amber-200">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700" />
-                <span>Verified safe &amp; official release from Terova.</span>
+                <span>Verified safe &amp; official release from TEROVA.</span>
               </div>
 
               <button
