@@ -738,14 +738,16 @@ export default function AdminDashboard() {
         }`}
       >
         <div className="flex flex-col min-h-0 flex-1">
-          <div className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#163C30] text-[#D4AF37]">
-                <Leaf className="h-4 w-4" />
-              </div>
+         <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/terova-icon.png"
+                alt="TEROVA"
+                className="h-10 w-10 rounded-xl object-contain shadow-xs border border-black/5"
+              />
               <div>
-                <p className="text-sm font-black tracking-wide uppercase">TEROVA</p>
-                <p className="text-[10px] font-semibold text-neutral-400 uppercase">Super Admin</p>
+                <p className="text-sm font-black tracking-wider uppercase text-[#132617]">TEROVA</p>
+                <p className="text-[10px] font-bold text-[#8C6D1F] tracking-widest uppercase">Super Admin</p>
               </div>
             </div>
             <button onClick={() => setSidebarOpen(false)} className="lg:hidden">

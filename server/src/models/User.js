@@ -38,6 +38,7 @@ const userSchema = new mongoose.Schema(
       default: '',
     },
     phone: { type: String, trim: true, default: '' },
+    avatarUrl: { type: String, default: '' },
     addresses: [addressSchema],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
     cart: [cartItemSchema],

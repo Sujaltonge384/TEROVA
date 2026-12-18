@@ -110,9 +110,11 @@ export default function InstallPrompt() {
             </button>
 
             <div className="flex items-start gap-3.5 pr-6">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0F2921] border border-[#D4AF37] text-[#D4AF37]">
-                <Leaf className="h-6 w-6" />
-              </div>
+              <img
+                src="/images/terova-icon.png"
+                alt="TEROVA"
+                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-md border border-[#D4AF37]/50 bg-[#182918]"
+              />
 
               <div className="flex-1">
                 <div className="flex items-center gap-1.5">
