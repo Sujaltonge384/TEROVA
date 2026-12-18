@@ -46,6 +46,8 @@ const userSchema = new mongoose.Schema(
     isEmailVerified: { type: Boolean, default: false },
     tokenVersion: { type: Number, default: 0 },
     passwordChangedAt: { type: Date, default: null },
+    twoFactorEnabled: { type: Boolean, default: false },
+    twoFactorSecret: { type: String, default: '', select: false },
     resetPasswordToken: { type: String, default: '', select: false },
     resetPasswordExpires: { type: Date, default: null, select: false },
     lastLoginAt: { type: Date, default: null },

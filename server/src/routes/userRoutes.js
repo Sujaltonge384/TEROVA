@@ -32,5 +32,6 @@ router.post('/wishlist', protect, toggleWishlist);
 router.put('/profile', protect, validate(profileSchema), updateProfile);
 router.post('/addresses', protect, validate(addressSchema), addAddress);
 router.delete('/addresses/:addressId', protect, deleteAddress);
+router.delete('/me', protect, deleteAccount);
 
 module.exports = router;

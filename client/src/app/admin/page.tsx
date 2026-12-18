@@ -42,7 +42,7 @@ import {
   LayoutTemplate,
   MessageSquareQuote,
 } from 'lucide-react';
-import { apiFetch } from '@/services/api';
+import { apiFetch, apiUpload, openAuthenticatedHtml } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
 import WebsiteCmsManager, { CmsTab } from '@/components/admin/WebsiteCmsManager';
 
@@ -400,17 +400,7 @@ export default function AdminDashboard() {
 
   const handleOpenAdminInvoice = async (orderId: string) => {
     try {
-      const token = localStorage.getItem('vh_token');
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-      const res = await fetch(`${apiBase}/orders/${orderId}/invoice?format=html`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error('Could not open invoice');
-      const html = await res.text();
-      const blob = new Blob([html], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener,noreferrer');
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      await openAuthenticatedHtml(`/orders/${orderId}/invoice?format=html`);
     } catch (err: any) {
       showToast(err.message || 'Could not load invoice', 'error');
     }
@@ -444,24 +434,13 @@ export default function AdminDashboard() {
     setProductModalOpen(true);
   };
 
-  const handleVariantImageUpload = async (idx: number, file?: File) => {
+ const handleVariantImageUpload = async (idx: number, file?: File) => {
     if (!file) return;
     setUploadingIdx(idx);
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const token = localStorage.getItem('vh_token');
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-
-      const res = await fetch(`${apiBase}/admin/upload`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: fd,
-      });
-      const data = await res.json();
-      if (!res.ok || !data.url) {
-        throw new Error(data.message || 'Cloudinary upload failed');
-      }
+      const data = await apiUpload('/admin/upload', fd);
       const next = [...form.variants];
       next[idx].imageUrl = data.url;
       setForm({ ...form, variants: next });

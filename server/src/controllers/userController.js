@@ -31,6 +31,42 @@ exports.syncCart = asyncHandler(async (req, res) => {
   res.json({ success: true, cart: user.cart });
 });
 
+exports.deleteAccount = asyncHandler(async (req, res) => {
+  const password = String(req.body.password || '');
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user) throw Object.assign(new Error('Account not found'), { statusCode: 404 });
+
+  if (user.role === 'admin') {
+    const adminCount = await User.countDocuments({ role: 'admin' });
+    if (adminCount <= 1) {
+      throw Object.assign(
+        new Error('Cannot delete the only Super Admin account. Assign another admin first.'),
+        { statusCode: 400 }
+      );
+    }
+  }
+
+  if (!(await user.comparePassword(password))) {
+    throw Object.assign(new Error('Password is incorrect'), { statusCode: 401 });
+  }
+
+  // Anonymize user PII while preserving historical financial/order integrity
+  user.name = 'Deleted User';
+  user.email = `deleted_${user._id}@redacted.terova.invalid`;
+  user.phone = '';
+  user.addresses = [];
+  user.cart = [];
+  user.wishlist = [];
+  user.role = 'customer';
+  user.staffDepartment = '';
+  user.twoFactorEnabled = false;
+  user.twoFactorSecret = '';
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
+  await user.save({ validateBeforeSave: false });
+
+  res.json({ success: true, message: 'Your account and personal data have been erased.' });
+});
+
 exports.toggleWishlist = asyncHandler(async (req, res) => {
   const { productId } = req.body;
   const user = await User.findById(req.user._id);

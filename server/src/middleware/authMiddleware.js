@@ -3,16 +3,39 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const asyncHandler = require('../utils/asyncHandler');
 
+const readCookieToken = (cookieHeader = '', name = 'trv_session') => {
+  const parts = String(cookieHeader || '').split(';');
+  for (const part of parts) {
+    const [k, ...rest] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(rest.join('='));
+  }
+  return '';
+};
+
 exports.protect = asyncHandler(async (req, res, next) => {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  let token = '';
+
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.split(' ')[1];
+  } else if (req.headers.cookie) {
+    token = readCookieToken(req.headers.cookie, 'trv_session');
+  }
+
+  if (!token) {
     const err = new Error('Not authorized, token missing');
     err.statusCode = 401;
     throw err;
   }
 
-  const token = authHeader.split(' ')[1];
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+  // Prevent pre-2FA challenge tokens from accessing protected APIs
+  if (decoded.scope === '2fa') {
+    const err = new Error('2FA verification required before accessing this resource');
+    err.statusCode = 401;
+    throw err;
+  }
 
   const user = await User.findById(decoded.id);
   if (!user) {
@@ -21,14 +44,12 @@ exports.protect = asyncHandler(async (req, res, next) => {
     throw err;
   }
 
-  // Revocation check via tokenVersion (supports logout & password reset invalidation)
   if ((decoded.tv ?? 0) !== (user.tokenVersion ?? 0)) {
     const err = new Error('Session expired or signed out. Please sign in again.');
     err.statusCode = 401;
     throw err;
   }
 
-  // Reject tokens issued before last password change
   if (user.passwordChangedAt && decoded.iat) {
     const changedTs = Math.floor(user.passwordChangedAt.getTime() / 1000);
     if (decoded.iat < changedTs) {

@@ -6,6 +6,11 @@ const { protect } = require('../middleware/authMiddleware');
 const {
   register,
   login,
+  verify2FALogin,
+  setup2FA,
+  enable2FA,
+  disable2FA,
+  changePassword,
   logout,
   forgotPassword,
   resetPassword,
@@ -44,5 +49,10 @@ router.post('/forgot-password', validate(forgotSchema), forgotPassword);
 router.post('/reset-password', validate(resetSchema), resetPassword);
 router.post('/logout', protect, logout);
 router.get('/me', protect, getMe);
+router.post('/verify-2fa', verify2FALogin);
+router.post('/2fa/setup', protect, setup2FA);
+router.post('/2fa/enable', protect, enable2FA);
+router.post('/2fa/disable', protect, disable2FA);
+router.put('/change-password', protect, changePassword);
 
 module.exports = router;

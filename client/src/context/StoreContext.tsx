@@ -5,6 +5,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import { apiFetch } from '@/services/api';
+import { trackEvent } from '@/utils/analytics';
 
 export interface AuthUser {
   id: string;
@@ -12,14 +13,15 @@ export interface AuthUser {
   email: string;
   phone?: string;
   addresses?: any[];
+  staffDepartment?: string;
+  twoFactorEnabled?: boolean;
   vendorProfile?: {
     storeName: string;
     status: 'none' | 'pending' | 'approved' | 'suspended';
     commissionRate: number;
   };
-  role: 'customer' | 'vendor' | 'admin';
+  role: 'customer' | 'vendor' | 'staff' | 'admin';
 }
-
 
 export interface CartItem {
   productId: string;
@@ -49,9 +51,14 @@ interface StoreContextType {
   setIsCartOpen: (open: boolean) => void;
   setIsWishlistOpen: (open: boolean) => void;
   setIsProfileOpen: (open: boolean) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (
+    email: string,
+    password: string
+  ) => Promise<{ requires2FA?: boolean; tempToken?: string }>;
+  verify2FA: (tempToken: string, code: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
   addToCart: (product: any, variant?: any) => void;
   removeFromCart: (productId: string, variantId: string) => void;
   updateQty: (productId: string, variantId: string, delta: number) => void;
@@ -88,7 +95,48 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Restore session & cart/wishlist on mount
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await apiFetch<{ user: any }>('/auth/me');
+      const u = res.user;
+      setUser({
+        id: u._id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone || '',
+        addresses: u.addresses || [],
+        role: u.role,
+        staffDepartment: u.staffDepartment || '',
+        twoFactorEnabled: Boolean(u.twoFactorEnabled),
+        vendorProfile: u.vendorProfile || { status: 'none', storeName: '', commissionRate: 15 },
+      });
+      if (u.wishlist?.length) setWishlist(u.wishlist);
+      if (u.cart?.length) {
+        const mappedCart: CartItem[] = u.cart
+          .filter((c: any) => c.product)
+          .map((c: any) => {
+            const v =
+              c.product.variants?.find((x: any) => x._id === c.variantId) ||
+              c.product.variants?.[0];
+            return {
+              productId: c.product._id,
+              variantId: c.variantId,
+              slug: c.product.slug,
+              name: c.product.name,
+              colorName: v?.colorName || 'Default',
+              image: v?.imageUrl || '/images/backpack.png',
+              price: c.product.price,
+              quantity: c.quantity,
+            };
+          });
+        setCart(mappedCart);
+      }
+    } catch {
+      localStorage.removeItem('TRV_token');
+      setUser(null);
+    }
+  }, []);
+
   useEffect(() => {
     const savedCart = localStorage.getItem('TRV_cart');
     const savedWish = localStorage.getItem('TRV_wishlist');
@@ -101,44 +149,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    apiFetch<{ user: any }>('/auth/me')
-      .then((res) => {
-        const u = res.user;
-        setUser({
-             id: u._id,
-             name: u.name,
-             email: u.email,
-             phone: u.phone || '',
-             addresses: u.addresses || [],
-             role: u.role,
-        });
-        if (u.wishlist?.length) setWishlist(u.wishlist);
-        if (u.cart?.length) {
-          const mappedCart: CartItem[] = u.cart
-            .filter((c: any) => c.product)
-            .map((c: any) => {
-              const v =
-                c.product.variants?.find((x: any) => x._id === c.variantId) ||
-                c.product.variants?.[0];
-              return {
-                productId: c.product._id,
-                variantId: c.variantId,
-                slug: c.product.slug,
-                name: c.product.name,
-                colorName: v?.colorName || 'Default',
-                image: v?.imageUrl || '/images/backpack.png',
-                price: c.product.price,
-                quantity: c.quantity,
-              };
-            });
-          setCart(mappedCart);
-        }
-      })
-      .catch(() => {
-        localStorage.removeItem('TRV_token');
-      })
-      .finally(() => setAuthLoading(false));
-  }, []);
+    refreshUser().finally(() => setAuthLoading(false));
+  }, [refreshUser]);
 
   useEffect(() => {
     localStorage.setItem('TRV_cart', JSON.stringify(cart));
@@ -149,14 +161,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [wishlist]);
 
   const login = async (email: string, password: string) => {
-    const res = await apiFetch<{ token: string; user: AuthUser }>('/auth/login', {
+    const res = await apiFetch<{
+      token?: string;
+      user?: AuthUser;
+      requires2FA?: boolean;
+      tempToken?: string;
+    }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    });
+
+    if (res.requires2FA && res.tempToken) {
+      return { requires2FA: true, tempToken: res.tempToken };
+    }
+
+    if (res.token) localStorage.setItem('TRV_token', res.token);
+    if (res.user) {
+      setUser(res.user);
+      setIsProfileOpen(false);
+      showToast(`Welcome back, ${res.user.name}!`, 'success');
+    }
+    return {};
+  };
+
+  const verify2FA = async (tempToken: string, code: string) => {
+    const res = await apiFetch<{ token: string; user: AuthUser }>('/auth/verify-2fa', {
+      method: 'POST',
+      body: JSON.stringify({ tempToken, code }),
     });
     localStorage.setItem('TRV_token', res.token);
     setUser(res.user);
     setIsProfileOpen(false);
-    showToast(`Welcome back, ${res.user.name}!`, 'success');
+    showToast(`Verified! Welcome back, ${res.user.name}.`, 'success');
   };
 
   const register = async (name: string, email: string, password: string) => {
@@ -170,7 +206,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     showToast(`Account created! Welcome, ${res.user.name}.`, 'success');
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await apiFetch('/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local session regardless
+    }
     localStorage.removeItem('TRV_token');
     setUser(null);
     setIsProfileOpen(false);
@@ -187,15 +228,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    let nextQty = 1;
+    const existing = cart.find((i) => i.productId === pid && i.variantId === vid);
+    const nextQty = existing ? Math.min(25, existing.quantity + 1) : 1;
+
     setCart((prev) => {
-      const existing = prev.find((i) => i.productId === pid && i.variantId === vid);
-      if (existing) {
-        nextQty = existing.quantity + 1;
+      const found = prev.find((i) => i.productId === pid && i.variantId === vid);
+      if (found) {
         return prev.map((i) =>
-          i.productId === pid && i.variantId === vid
-            ? { ...i, quantity: nextQty }
-            : i
+          i.productId === pid && i.variantId === vid ? { ...i, quantity: nextQty } : i
         );
       }
       return [
@@ -220,21 +260,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }).catch(() => {});
     }
 
+    trackEvent('add_to_cart', {
+      currency: 'INR',
+      value: product.price,
+      items: [{ item_id: pid, item_name: product.name, price: product.price, quantity: 1 }],
+    });
+
     showToast(`Added "${product.name}" to your bag.`, 'success');
     setIsCartOpen(true);
   };
 
   const updateQty = (productId: string, variantId: string, delta: number) => {
-    let updatedQty = 0;
+    const current = cart.find((i) => i.productId === productId && i.variantId === variantId);
+    if (!current) return;
+    const updatedQty = Math.min(25, current.quantity + delta);
+
     setCart((prev) =>
       prev
-        .map((i) => {
-          if (i.productId === productId && i.variantId === variantId) {
-            updatedQty = i.quantity + delta;
-            return { ...i, quantity: updatedQty };
-          }
-          return i;
-        })
+        .map((i) =>
+          i.productId === productId && i.variantId === variantId
+            ? { ...i, quantity: updatedQty }
+            : i
+        )
         .filter((i) => i.quantity > 0)
     );
 
@@ -302,8 +349,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setIsWishlistOpen,
         setIsProfileOpen,
         login,
+        verify2FA,
         register,
         logout,
+        refreshUser,
         addToCart,
         removeFromCart,
         updateQty,
@@ -317,7 +366,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      {/* Global Toast Notification Pill */}
       <AnimatePresence>
         {toast && (
           <motion.div

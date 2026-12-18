@@ -20,7 +20,7 @@ import {
   BookOpen,
   HelpCircle,
 } from 'lucide-react';
-import { apiFetch } from '@/services/api';
+import { apiFetch, apiUpload } from '@/services/api';
 
 export type CmsTab =
   | 'cms-site'
@@ -193,15 +193,7 @@ export default function WebsiteCmsManager({
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const token = localStorage.getItem('TRV_token');
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-      const res = await fetch(`${apiBase}/admin/upload`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: fd,
-      });
-      const data = await res.json();
-      if (!res.ok || !data.url) throw new Error(data.message || 'Upload failed');
+      const data = await apiUpload('/admin/upload', fd);
       showToast('Asset uploaded to Cloudinary!', 'success');
       return data.url;
     } catch (err: any) {

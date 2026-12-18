@@ -37,6 +37,7 @@ export default function Drawers() {
     setIsWishlistOpen,
     setIsProfileOpen,
     login,
+    verify2FA,
     register,
     logout,
     updateQty,
@@ -47,11 +48,13 @@ export default function Drawers() {
     showToast,
   } = useStore();
 
-  const [authTab, setAuthTab] = useState<'login' | 'register' | 'forgot' | 'reset'>('login');
+  const [authTab, setAuthTab] = useState<'login' | 'register' | 'forgot' | 'reset' | '2fa'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetToken, setResetToken] = useState('');
+  const [tempToken, setTempToken] = useState('');
+  const [otpCode, setOtpCode] = useState('');
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -97,10 +100,24 @@ export default function Drawers() {
     setSubmitting(true);
     try {
       if (authTab === 'login') {
-        await login(email, password);
+        const res = await login(email, password);
+        if (res?.requires2FA && res.tempToken) {
+          setTempToken(res.tempToken);
+          setOtpCode('');
+          setAuthTab('2fa');
+          setAuthNotice('Enter the 6-digit code from your Authenticator app.');
+          return;
+        }
         setName('');
         setEmail('');
         setPassword('');
+      } else if (authTab === '2fa') {
+        await verify2FA(tempToken, otpCode);
+        setTempToken('');
+        setOtpCode('');
+        setPassword('');
+        setEmail('');
+        setAuthTab('login');
       } else if (authTab === 'register') {
         await register(name, email, password);
         setName('');
@@ -134,7 +151,12 @@ export default function Drawers() {
       {/* CART DRAWER */}
       <AnimatePresence>
         {isCartOpen && (
-          <div role="dialog" aria-modal="true" aria-label="Shopping Bag" className="fixed inset-0 z-50 flex justify-end">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Shopping Bag"
+            className="fixed inset-0 z-50 flex justify-end"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -238,7 +260,12 @@ export default function Drawers() {
       {/* WISHLIST DRAWER */}
       <AnimatePresence>
         {isWishlistOpen && (
-          <div role="dialog" aria-modal="true" aria-label="Wishlist" className="fixed inset-0 z-50 flex justify-end">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Wishlist"
+            className="fixed inset-0 z-50 flex justify-end"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -321,7 +348,12 @@ export default function Drawers() {
       {/* AUTH / PROFILE MODAL */}
       <AnimatePresence>
         {isProfileOpen && (
-          <div role="dialog" aria-modal="true" aria-label="Account" className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Account"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -344,6 +376,8 @@ export default function Drawers() {
                     ? 'Sign In'
                     : authTab === 'register'
                     ? 'Create Account'
+                    : authTab === '2fa'
+                    ? 'Two-Factor Verification'
                     : authTab === 'forgot'
                     ? 'Reset Password'
                     : 'Set New Password'}
@@ -379,8 +413,8 @@ export default function Drawers() {
                     {user.role === 'vendor' ? 'Vendor Seller Panel' : 'Sell With Us (Vendor Portal)'}
                   </Link>
 
-                    {(user.role === 'admin' || (user.role as string) === 'staff') && (                  
-                      <Link
+                  {(user.role === 'admin' || (user.role as string) === 'staff') && (
+                    <Link
                       href="/admin"
                       onClick={() => setIsProfileOpen(false)}
                       className="flex w-full items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-50 p-3.5 text-sm font-bold text-amber-900 transition"
@@ -399,7 +433,7 @@ export default function Drawers() {
                   </a>
 
                   <button
-                    onClick={logout}
+                    onClick={() => logout()}
                     className="flex w-full items-center justify-center gap-2 rounded-full border border-rose-200 py-3 text-xs font-bold uppercase tracking-widest text-rose-600 hover:bg-rose-50 transition"
                   >
                     <LogOut className="h-4 w-4" /> Sign Out
@@ -453,58 +487,75 @@ export default function Drawers() {
                   )}
 
                   <form onSubmit={handleAuthSubmit} className="space-y-3">
-                    {authTab === 'register' && (
+                    {authTab === '2fa' ? (
                       <input
-                        id="drawer-name"
-                        name="name"
-                        autoComplete="name"
+                        autoFocus
                         type="text"
+                        inputMode="numeric"
+                        pattern="\d{6}"
+                        maxLength={6}
                         required
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Full name"
-                        className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                        placeholder="6-digit Authenticator code"
+                        className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-center text-lg font-mono tracking-[0.4em] outline-none focus:border-black"
                       />
-                    )}
-                    {authTab !== 'reset' && (
-                      <input
-                        id="drawer-email"
-                        name="email"
-                        autoComplete="email"
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="Email address"
-                        className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
-                      />
-                    )}
-                    {authTab === 'reset' && (
-                      <input
-                        type="text"
-                        required
-                        value={resetToken}
-                        onChange={(e) => setResetToken(e.target.value)}
-                        placeholder="Reset token from email"
-                        className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-xs font-mono outline-none focus:border-black"
-                      />
-                    )}
-                    {authTab !== 'forgot' && (
-                      <input
-                        id="drawer-password"
-                        name="password"
-                        autoComplete={authTab === 'login' ? 'current-password' : 'new-password'}
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={
-                          authTab === 'login'
-                            ? 'Password'
-                            : 'Password (8+ chars, letters & numbers)'
-                        }
-                        className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
-                      />
+                    ) : (
+                      <>
+                        {authTab === 'register' && (
+                          <input
+                            id="drawer-name"
+                            name="name"
+                            autoComplete="name"
+                            type="text"
+                            required
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="Full name"
+                            className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
+                          />
+                        )}
+                        {authTab !== 'reset' && (
+                          <input
+                            id="drawer-email"
+                            name="email"
+                            autoComplete="email"
+                            type="email"
+                            required
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            placeholder="Email address"
+                            className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
+                          />
+                        )}
+                        {authTab === 'reset' && (
+                          <input
+                            type="text"
+                            required
+                            value={resetToken}
+                            onChange={(e) => setResetToken(e.target.value)}
+                            placeholder="Reset token from email"
+                            className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-xs font-mono outline-none focus:border-black"
+                          />
+                        )}
+                        {authTab !== 'forgot' && (
+                          <input
+                            id="drawer-password"
+                            name="password"
+                            autoComplete={authTab === 'login' ? 'current-password' : 'new-password'}
+                            type="password"
+                            required
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder={
+                              authTab === 'login'
+                                ? 'Password'
+                                : 'Password (8+ chars, letters & numbers)'
+                            }
+                            className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
+                          />
+                        )}
+                      </>
                     )}
 
                     {authTab === 'login' && (
@@ -532,6 +583,8 @@ export default function Drawers() {
                         ? 'Please wait...'
                         : authTab === 'login'
                         ? 'Sign In'
+                        : authTab === '2fa'
+                        ? 'Verify Code'
                         : authTab === 'register'
                         ? 'Create Account'
                         : authTab === 'forgot'
@@ -539,11 +592,13 @@ export default function Drawers() {
                         : 'Update Password'}
                     </button>
 
-                    {(authTab === 'forgot' || authTab === 'reset') && (
+                    {(authTab === 'forgot' || authTab === 'reset' || authTab === '2fa') && (
                       <button
                         type="button"
                         onClick={() => {
                           setAuthTab('login');
+                          setTempToken('');
+                          setOtpCode('');
                           setAuthError('');
                           setAuthNotice('');
                         }}

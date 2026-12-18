@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { FileText, Package, Truck } from 'lucide-react';
-import { apiFetch } from '@/services/api';
+import { apiFetch, openAuthenticatedHtml } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -38,19 +38,9 @@ export default function MyOrdersPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [returnOrder]);
 
-  const handleOpenInvoice = async (orderId: string) => {
+ const handleOpenInvoice = async (orderId: string) => {
     try {
-      const token = localStorage.getItem('vh_token');
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-      const res = await fetch(`${apiBase}/orders/${orderId}/invoice?format=html`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error('Could not load invoice');
-      const html = await res.text();
-      const blob = new Blob([html], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener,noreferrer');
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      await openAuthenticatedHtml(`/orders/${orderId}/invoice?format=html`);
     } catch (err: any) {
       showToast(err.message || 'Could not open invoice', 'error');
     }
