@@ -144,6 +144,7 @@ app.use('/api/v1/support', require('./routes/supportRoutes'));
 app.use('/api/v1/vendor', require('./routes/vendorRoutes'));
 app.use('/api/v1/cms', require('./routes/cmsRoutes'));
 app.use('/api/v1/newsletter', require('./routes/newsletterRoutes'));
+app.use('/api/v1/reviews', require('./routes/reviewRoutes'));
 
 app.use(errorHandler);
 

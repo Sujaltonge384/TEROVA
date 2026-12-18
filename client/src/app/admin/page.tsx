@@ -63,8 +63,6 @@ type Tab =
   | 'logins'
   | 'settings'
   | CmsTab;
-  ;
-
 
 const THEME_PRESETS: Record<string, any> = {
   obsidian: {
@@ -159,11 +157,12 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [subscribers, setSubscribers] = useState<any[]>([]);
   const [vendors, setVendors] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
-const [cmsData, setCmsData] = useState<{
+  const [cmsData, setCmsData] = useState<{
     siteContent: any;
     articles: any[];
     careers: any[];
@@ -229,17 +228,18 @@ const [cmsData, setCmsData] = useState<{
     expiresAt: '2027-12-31',
   });
 
-const loadData = async () => {
+  const loadData = async () => {
     setLoading(true);
     setError('');
     try {
-      const [ov, st, cp, sp, lg, cms] = await Promise.all([
+      const [ov, st, cp, sp, lg, cms, nl] = await Promise.all([
         apiFetch<any>('/admin/overview'),
         apiFetch<any>('/admin/settings'),
         apiFetch<any>('/coupons').catch(() => ({ coupons: [] })),
         apiFetch<any>('/support').catch(() => ({ tickets: [] })),
         apiFetch<any>('/admin/login-activity').catch(() => ({ logs: [], summary: {} })),
         apiFetch<any>('/cms/admin/overview').catch(() => ({})),
+        apiFetch<any>('/newsletter').catch(() => ({ subscribers: [] })),
       ]);
       setStats(ov.stats || {});
       setAnalytics(ov.analytics || {});
@@ -255,8 +255,9 @@ const loadData = async () => {
       setSettings(st.config || {});
       setCoupons(cp.coupons || []);
       setTickets(sp.tickets || []);
-setLoginLogs(lg.logs || []);
+      setLoginLogs(lg.logs || []);
       setLoginSummary(lg.summary || {});
+      setSubscribers(nl.subscribers || []);
       setCmsData({
         siteContent: cms.siteContent || null,
         articles: cms.articles || [],
@@ -291,7 +292,7 @@ setLoginLogs(lg.logs || []);
     return () => {
       document.body.style.overflow = '';
     };
-  }, [inspectingVendor, productModalOpen]);
+  }, [inspectingVendor, productModalOpen, payoutTarget]);
 
   const handleVendorDecision = async (
     vendorId: string,
@@ -394,6 +395,24 @@ setLoginLogs(lg.logs || []);
       showToast(err.message || 'Could not record payout', 'error');
     } finally {
       setRecordingPayout(false);
+    }
+  };
+
+  const handleOpenAdminInvoice = async (orderId: string) => {
+    try {
+      const token = localStorage.getItem('vh_token');
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+      const res = await fetch(`${apiBase}/orders/${orderId}/invoice?format=html`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Could not open invoice');
+      const html = await res.text();
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (err: any) {
+      showToast(err.message || 'Could not load invoice', 'error');
     }
   };
 
@@ -630,7 +649,7 @@ setLoginLogs(lg.logs || []);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'verdant-hide-orders.csv';
+    a.download = 'terova-orders.csv';
     a.click();
   };
 
@@ -693,7 +712,7 @@ setLoginLogs(lg.logs || []);
         { id: 'returns', label: 'Returns & Refunds', icon: RotateCcw, badge: stats.openReturns || 0 },
       ],
     },
-   {
+    {
       group: 'Growth & Care',
       items: [
         { id: 'coupons', label: 'Promo Codes', icon: Tag },
@@ -746,7 +765,7 @@ setLoginLogs(lg.logs || []);
                 <Leaf className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-sm font-black tracking-wide uppercase">Terova</p>
+                <p className="text-sm font-black tracking-wide uppercase">TEROVA</p>
                 <p className="text-[10px] font-semibold text-neutral-400 uppercase">Super Admin</p>
               </div>
             </div>
@@ -1014,7 +1033,7 @@ setLoginLogs(lg.logs || []);
 
                     <div className="lg:col-span-4 rounded-2xl bg-white p-6 border border-black/5 space-y-4">
                       <h2 className="text-base font-extrabold">Revenue by Payment Method</h2>
-                      {['UPI', 'CARD', 'COD'].map((method) => {
+                      {['ONLINE', 'UPI', 'CARD', 'COD'].map((method) => {
                         const val = analytics.paymentSplit?.[method] || 0;
                         const pct = stats.totalRevenue ? Math.round((val / stats.totalRevenue) * 100) : 0;
                         return (
@@ -1594,6 +1613,7 @@ setLoginLogs(lg.logs || []);
                           <th>Total</th>
                           <th>Tracking #</th>
                           <th>Status</th>
+                          <th>Invoice</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1646,6 +1666,15 @@ setLoginLogs(lg.logs || []);
                                   <option key={s} value={s}>{s}</option>
                                 ))}
                               </select>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenAdminInvoice(order._id)}
+                                className="rounded-full border border-black/15 px-3 py-1 text-xs font-bold hover:bg-neutral-50"
+                              >
+                                Invoice
+                              </button>
                             </td>
                           </tr>
                         ))}
@@ -1937,29 +1966,73 @@ setLoginLogs(lg.logs || []);
                 </div>
               )}
 
-              {/* TAB: CUSTOMERS */}
+              {/* TAB: CUSTOMERS & NEWSLETTER SUBSCRIBERS */}
               {tab === 'customers' && (
-                <div className="rounded-2xl bg-white p-6 border border-black/10">
-                  <h2 className="mb-4 text-xl font-black">Registered Customers ({customers.length})</h2>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="border-b text-xs uppercase text-neutral-500">
-                        <tr>
-                          <th className="py-3">Name</th>
-                          <th>Email</th>
-                          <th>Phone</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {customers.map((c) => (
-                          <tr key={c._id} className="border-b last:border-0">
-                            <td className="py-3 font-bold">{c.name}</td>
-                            <td>{c.email}</td>
-                            <td>{c.phone || '—'}</td>
+                <div className="space-y-6">
+                  <div className="rounded-2xl bg-white p-6 border border-black/10">
+                    <h2 className="mb-4 text-xl font-black">
+                      Registered Customers ({customers.length})
+                    </h2>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b text-xs uppercase text-neutral-500">
+                          <tr>
+                            <th className="py-3">Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
                           </tr>
+                        </thead>
+                        <tbody>
+                          {customers.map((c) => (
+                            <tr key={c._id} className="border-b last:border-0">
+                              <td className="py-3 font-bold">{c.name}</td>
+                              <td>{c.email}</td>
+                              <td>{c.phone || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-6 border border-black/10 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h2 className="text-xl font-black">
+                        Newsletter Subscribers ({subscribers.length})
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const csv =
+                            'Email,Source,SubscribedAt\n' +
+                            subscribers
+                              .map((s) => `${s.email},${s.source || 'footer'},${s.createdAt}`)
+                              .join('\n');
+                          const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = 'terova-newsletter-subscribers.csv';
+                          a.click();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold hover:bg-neutral-200"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Export Subscribers CSV
+                      </button>
+                    </div>
+                    {subscribers.length === 0 ? (
+                      <p className="text-sm text-neutral-500">No newsletter signups yet.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {subscribers.map((sub) => (
+                          <span
+                            key={sub._id}
+                            className="rounded-full bg-[#F6F4EF] border border-black/10 px-3.5 py-1.5 text-xs font-semibold"
+                          >
+                            {sub.email}
+                          </span>
                         ))}
-                      </tbody>
-                    </table>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1998,7 +2071,7 @@ setLoginLogs(lg.logs || []);
                         onChange={(e) => setStaffForm({ ...staffForm, staffDepartment: e.target.value })}
                         className="rounded-xl border px-3 py-2.5 text-sm"
                       >
-                        {['Operations', 'Catalogue', 'Support', 'Finance'].map((d) => (
+                        {['Operations', 'Catalogue', 'Support', 'Finance', 'CMS'].map((d) => (
                           <option key={d} value={d}>{d}</option>
                         ))}
                       </select>
@@ -3002,6 +3075,7 @@ setLoginLogs(lg.logs || []);
           </div>
         </div>
       )}
+
       {payoutTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-5">

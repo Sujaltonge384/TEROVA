@@ -1,13 +1,38 @@
 // server/src/controllers/couponController.js
+const mongoose = require('mongoose');
 const Coupon = require('../models/Coupon');
 const Product = require('../models/Product');
 const asyncHandler = require('../utils/asyncHandler');
-const mongoose = require('mongoose');
+const { logAudit } = require('../utils/audit');
+
+const pick = (obj = {}, keys = []) => {
+  const out = {};
+  for (const k of keys) {
+    if (obj[k] !== undefined) out[k] = obj[k];
+  }
+  return out;
+};
+
+const COUPON_FIELDS = [
+  'code',
+  'discountType',
+  'value',
+  'minOrderAmount',
+  'maxDiscount',
+  'applicableCategory',
+  'usageLimit',
+  'startsAt',
+  'expiresAt',
+  'isActive',
+];
 
 exports.calculateCouponDiscount = async (code, subtotal, items = []) => {
-  if (!code) return { discount: 0, coupon: null };
+  if (!code || !String(code).trim()) return { discount: 0, coupon: null };
 
-  const coupon = await Coupon.findOne({ code: code.toUpperCase().trim(), isActive: true });
+  const coupon = await Coupon.findOne({
+    code: String(code).toUpperCase().trim(),
+    isActive: true,
+  });
   if (!coupon) {
     throw Object.assign(new Error('Invalid or paused promo code'), { statusCode: 400 });
   }
@@ -31,21 +56,37 @@ exports.calculateCouponDiscount = async (code, subtotal, items = []) => {
     );
   }
 
-  const prodId = item.product || item.productId;
-  const prod = mongoose.Types.ObjectId.isValid(prodId)
-  ? await Product.findById(prodId).select('category price')
-  : null;
-
   // Category eligibility check (if coupon is restricted to a category and items are supplied)
   let eligibleSubtotal = subtotal;
-  if (coupon.applicableCategory && coupon.applicableCategory !== 'all' && items.length > 0) {
+  if (
+    coupon.applicableCategory &&
+    coupon.applicableCategory !== 'all' &&
+    Array.isArray(items) &&
+    items.length > 0
+  ) {
     eligibleSubtotal = 0;
     for (const item of items) {
-      const prod = await mongoose.Types.ObjectId.isValid(item.productId).select('category price');
+      const prodId = item.product || item.productId;
+      let prod = null;
+
+      if (mongoose.Types.ObjectId.isValid(prodId)) {
+        prod = await Product.findById(prodId).select('category price').lean();
+      } else if (item.slug) {
+        prod = await Product.findOne({ slug: String(item.slug) })
+          .select('category price')
+          .lean();
+      }
+
+      const qty =
+        Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0
+          ? Number(item.quantity)
+          : 1;
+
       if (prod && prod.category === coupon.applicableCategory) {
-        eligibleSubtotal += prod.price * item.quantity;
+        eligibleSubtotal += prod.price * qty;
       }
     }
+
     if (eligibleSubtotal === 0) {
       throw Object.assign(
         new Error(`${coupon.code} is valid only on ${coupon.applicableCategory} items.`),
@@ -62,7 +103,7 @@ exports.calculateCouponDiscount = async (code, subtotal, items = []) => {
   if (coupon.maxDiscount && coupon.maxDiscount > 0 && discount > coupon.maxDiscount) {
     discount = coupon.maxDiscount;
   }
-  discount = Math.min(discount, eligibleSubtotal);
+  discount = Math.max(0, Math.min(discount, eligibleSubtotal));
 
   return { discount, coupon };
 };
@@ -72,8 +113,13 @@ exports.validateCoupon = asyncHandler(async (req, res) => {
   const { discount, coupon } = await exports.calculateCouponDiscount(
     code,
     Number(subtotal || 0),
-    items || []
+    Array.isArray(items) ? items : []
   );
+
+  if (!coupon) {
+    throw Object.assign(new Error('Please enter a promo code'), { statusCode: 400 });
+  }
+
   res.json({
     success: true,
     code: coupon.code,
@@ -83,27 +129,71 @@ exports.validateCoupon = asyncHandler(async (req, res) => {
 });
 
 exports.getAllCoupons = asyncHandler(async (req, res) => {
-  const coupons = await Coupon.find().sort({ createdAt: -1 });
+  const coupons = await Coupon.find().sort({ createdAt: -1 }).lean();
   res.json({ success: true, coupons });
 });
 
 exports.createCoupon = asyncHandler(async (req, res) => {
-  const coupon = await Coupon.create(req.body);
+  const payload = pick(req.body, COUPON_FIELDS);
+  if (payload.code) payload.code = String(payload.code).toUpperCase().trim();
+
+  const coupon = await Coupon.create(payload);
+
+  await logAudit({
+    req,
+    action: 'COUPON_CREATE',
+    entity: 'Coupon',
+    entityId: coupon.code,
+    summary: `Created coupon ${coupon.code} (${coupon.discountType} ${coupon.value})`,
+  });
+
   res.status(201).json({ success: true, coupon });
 });
 
 exports.updateCoupon = asyncHandler(async (req, res) => {
-  const coupon = await Coupon.findByIdAndUpdate(req.params.id, req.body, {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    throw Object.assign(new Error('Invalid coupon ID'), { statusCode: 400 });
+  }
+
+  const payload = pick(req.body, COUPON_FIELDS);
+  if (payload.code) payload.code = String(payload.code).toUpperCase().trim();
+
+  const coupon = await Coupon.findByIdAndUpdate(req.params.id, payload, {
     new: true,
     runValidators: true,
   });
   if (!coupon) {
     throw Object.assign(new Error('Coupon not found'), { statusCode: 404 });
   }
+
+  await logAudit({
+    req,
+    action: 'COUPON_UPDATE',
+    entity: 'Coupon',
+    entityId: coupon.code,
+    summary: `Updated coupon ${coupon.code} (isActive=${coupon.isActive})`,
+  });
+
   res.json({ success: true, coupon });
 });
 
 exports.deleteCoupon = asyncHandler(async (req, res) => {
-  await Coupon.findByIdAndDelete(req.params.id);
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    throw Object.assign(new Error('Invalid coupon ID'), { statusCode: 400 });
+  }
+
+  const coupon = await Coupon.findByIdAndDelete(req.params.id);
+  if (!coupon) {
+    throw Object.assign(new Error('Coupon not found'), { statusCode: 404 });
+  }
+
+  await logAudit({
+    req,
+    action: 'COUPON_DELETE',
+    entity: 'Coupon',
+    entityId: coupon.code,
+    summary: `Deleted coupon ${coupon.code}`,
+  });
+
   res.json({ success: true, message: 'Coupon deleted' });
 });

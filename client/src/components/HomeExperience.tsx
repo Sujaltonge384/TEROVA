@@ -93,7 +93,7 @@ const buildLocalShowcase = () =>
   PRODUCTS.slice(0, 5).map((p) => ({
     ...p,
     _id: p.id,
-    reviewCount: 240,
+    reviewCount: 0,
     variants: [
       {
         _id: `${p.id}-v1`,
@@ -608,9 +608,10 @@ className="relative flex h-full w-full items-center overflow-x-hidden overflow-y
 
                 <div className="flex items-center gap-3 text-xs font-semibold">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                  <span>
-                    {activeProduct.rating}/5 ({activeProduct.reviewCount} Reviews)
-                  </span>
+                 <span>
+                   {activeProduct.rating || 5}/5{' '}
+                   {activeProduct.reviewCount > 0 ? `(${activeProduct.reviewCount} Reviews)` : '(Flagship Edition)'}
+                 </span>
                   {stage === products.length - 1 && (
                     <button
                       onClick={() => navigateStage(1)}

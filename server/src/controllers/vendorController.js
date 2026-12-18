@@ -1,20 +1,61 @@
 // server/src/controllers/vendorController.js
+const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const User = require('../models/User');
+const Payout = require('../models/Payout');
 const ReturnRequest = require('../models/ReturnRequest');
 const SupportCase = require('../models/SupportCase');
 const asyncHandler = require('../utils/asyncHandler');
+const { sendEmailSafe } = require('../utils/mailer');
 
-// Replace exports.applyAsVendor in server/src/controllers/vendorController.js
+const pick = (obj = {}, keys = []) => {
+  const out = {};
+  for (const k of keys) {
+    if (obj[k] !== undefined) out[k] = obj[k];
+  }
+  return out;
+};
+
+const VENDOR_PRODUCT_FIELDS = [
+  'name',
+  'slug',
+  'category',
+  'categoryLabel',
+  'material',
+  'materialOrigin',
+  'tagline',
+  'description',
+  'careInstructions',
+  'dimensions',
+  'price',
+  'specs',
+  'componentBreakdown',
+  'variants',
+];
+
+const ALLOWED_ITEM_STATUSES = [
+  'Placed',
+  'Processing',
+  'Ready to Ship',
+  'Shipped',
+  'Delivered',
+  'Cancelled',
+];
+
 exports.applyAsVendor = asyncHandler(async (req, res) => {
   const b = req.body;
 
   if (!b.businessName || !b.storeName || !b.ownerName || !b.businessEmail) {
-    throw Object.assign(new Error('Business name, brand name, owner & email are required'), { statusCode: 400 });
+    throw Object.assign(
+      new Error('Business name, brand name, owner & email are required'),
+      { statusCode: 400 }
+    );
   }
   if (!/^[6-9]\d{9}$/.test(String(b.contactPhone || '').trim())) {
-    throw Object.assign(new Error('Enter a valid 10-digit Indian mobile number'), { statusCode: 400 });
+    throw Object.assign(new Error('Enter a valid 10-digit Indian mobile number'), {
+      statusCode: 400,
+    });
   }
   if (!/^\d{6}$/.test(String(b.pincode || '').trim())) {
     throw Object.assign(new Error('Enter a valid 6-digit PIN code'), { statusCode: 400 });
@@ -29,18 +70,22 @@ exports.applyAsVendor = asyncHandler(async (req, res) => {
     );
   }
   if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(String(b.panNumber || '').toUpperCase().trim())) {
-    throw Object.assign(new Error('Enter a valid 10-character PAN (e.g. ABCDE1234F)'), { statusCode: 400 });
+    throw Object.assign(new Error('Enter a valid 10-character PAN (e.g. ABCDE1234F)'), {
+      statusCode: 400,
+    });
   }
   if (b.gstRegistered && !/^[0-9A-Z]{15}$/.test(String(b.gstin || '').toUpperCase().trim())) {
     throw Object.assign(new Error('Enter a valid 15-character GSTIN'), { statusCode: 400 });
   }
 
   const user = await User.findById(req.user._id);
-  if (user.role === 'admin') {
-    throw Object.assign(new Error('Super Admin cannot apply as vendor'), { statusCode: 400 });
+  if (['admin', 'staff'].includes(user.role)) {
+    throw Object.assign(new Error('Admin or Staff accounts cannot apply as vendor'), {
+      statusCode: 400,
+    });
   }
 
-  const slug = b.storeName
+  const slug = String(b.storeName)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
@@ -48,17 +93,17 @@ exports.applyAsVendor = asyncHandler(async (req, res) => {
   user.role = 'vendor';
   user.vendorProfile = {
     ...(user.vendorProfile?.toObject ? user.vendorProfile.toObject() : {}),
-    businessName: b.businessName.trim(),
-    storeName: b.storeName.trim(),
+    businessName: String(b.businessName).trim(),
+    storeName: String(b.storeName).trim(),
     slug,
     vendorType: b.vendorType || 'Plant-Based Leather Brand',
-    ownerName: b.ownerName.trim(),
-    businessEmail: b.businessEmail.toLowerCase().trim(),
-    contactPhone: b.contactPhone.trim(),
-    businessAddress: b.businessAddress,
-    city: b.city,
-    state: b.state,
-    pincode: b.pincode,
+    ownerName: String(b.ownerName).trim(),
+    businessEmail: String(b.businessEmail).toLowerCase().trim(),
+    contactPhone: String(b.contactPhone).trim(),
+    businessAddress: b.businessAddress || '',
+    city: b.city || '',
+    state: b.state || '',
+    pincode: String(b.pincode).trim(),
     country: b.country || 'India',
     websiteUrl: b.websiteUrl || '',
     instagramUrl: b.instagramUrl || '',
@@ -73,12 +118,12 @@ exports.applyAsVendor = asyncHandler(async (req, res) => {
     materialCertUrl: b.materialCertUrl || '',
 
     registrationType: b.registrationType || 'Sole Proprietorship',
-    panNumber: b.panNumber.toUpperCase().trim(),
+    panNumber: String(b.panNumber).toUpperCase().trim(),
     panDocUrl: b.panDocUrl || '',
     gstRegistered: Boolean(b.gstRegistered),
-    gstin: b.gstRegistered ? b.gstin.toUpperCase().trim() : '',
+    gstin: b.gstRegistered ? String(b.gstin).toUpperCase().trim() : '',
     gstDocUrl: b.gstRegistered ? b.gstDocUrl || '' : '',
-    warehouseAddress: b.warehouseAddress || b.businessAddress,
+    warehouseAddress: b.warehouseAddress || b.businessAddress || '',
     dispatchTime: b.dispatchTime || '1–2 Business Days',
     acceptsReturns: b.acceptsReturns !== false,
 
@@ -104,25 +149,27 @@ exports.getVendorDashboard = asyncHandler(async (req, res) => {
   const vendorId = req.user._id.toString();
   const commissionRate = req.user.vendorProfile?.commissionRate ?? 15;
 
-  const [products, rawOrders, supportTickets] = await Promise.all([
-    Product.find({ vendor: req.user._id }).sort({ createdAt: -1 }),
+  const [products, rawOrders, supportTickets, settledPayouts] = await Promise.all([
+    Product.find({ vendor: req.user._id }).sort({ createdAt: -1 }).lean(),
     Order.find({ 'items.vendor': req.user._id })
       .populate('user', 'name email')
       .sort({ createdAt: -1 }),
-    SupportCase.find({ email: req.user.email }).sort({ createdAt: -1 }),
+    SupportCase.find({ email: req.user.email }).sort({ createdAt: -1 }).lean(),
+    Payout.find({ vendor: req.user._id, status: 'Paid' }).sort({ paidAt: -1 }).lean(),
   ]);
 
   const orderIds = rawOrders.map((o) => o._id);
   const returns = await ReturnRequest.find({ order: { $in: orderIds } })
     .populate('user', 'name email')
-    .sort({ createdAt: -1 });
+    .sort({ createdAt: -1 })
+    .lean();
 
   let grossSales = 0;
+  let discountShare = 0;
   let newOrdersCount = 0;
   let deliveredCount = 0;
   const topProductMap = {};
 
-  // 7-day trend map
   const dailyMap = {};
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -137,12 +184,23 @@ exports.getVendorDashboard = asyncHandler(async (req, res) => {
       (i) => i.vendor && i.vendor.toString() === vendorId
     );
     const mySubtotal = myItems.reduce((s, i) => s + i.price * i.quantity, 0);
+    const orderSubtotal =
+      order.subtotalAmount ||
+      order.items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const orderDiscount = order.discountAmount || 0;
+    const myDiscountShare =
+      orderSubtotal > 0 ? Math.round((mySubtotal / orderSubtotal) * orderDiscount) : 0;
+    const myNetSale = Math.max(0, mySubtotal - myDiscountShare);
 
-    if (order.orderStatus !== 'Cancelled') {
+    const isValidSale =
+      order.orderStatus !== 'Cancelled' && order.paymentStatus !== 'Refunded';
+
+    if (isValidSale) {
       grossSales += mySubtotal;
+      discountShare += myDiscountShare;
       const dayKey = new Date(order.createdAt).toISOString().slice(0, 10);
       if (dailyMap[dayKey]) {
-        dailyMap[dayKey].revenue += mySubtotal;
+        dailyMap[dayKey].revenue += myNetSale;
         dailyMap[dayKey].orders += 1;
       }
     }
@@ -150,7 +208,7 @@ exports.getVendorDashboard = asyncHandler(async (req, res) => {
     myItems.forEach((it) => {
       if (it.itemStatus === 'Placed') newOrdersCount += 1;
       if (it.itemStatus === 'Delivered') deliveredCount += 1;
-      if (it.itemStatus !== 'Cancelled') {
+      if (isValidSale && it.itemStatus !== 'Cancelled') {
         if (!topProductMap[it.name]) {
           topProductMap[it.name] = { name: it.name, units: 0, revenue: 0, imageUrl: it.imageUrl };
         }
@@ -167,8 +225,11 @@ exports.getVendorDashboard = asyncHandler(async (req, res) => {
       city: order.shippingAddress?.city,
       pincode: order.shippingAddress?.pincode,
       paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      orderStatus: order.orderStatus,
       items: myItems,
       vendorSubtotal: mySubtotal,
+      vendorNetSale: myNetSale,
     };
   });
 
@@ -181,18 +242,25 @@ exports.getVendorDashboard = asyncHandler(async (req, res) => {
     });
   });
 
-  const platformFee = Math.round((grossSales * commissionRate) / 100);
-  const netPayout = grossSales - platformFee;
-  const aov = vendorOrders.length > 0 ? Math.round(grossSales / vendorOrders.length) : 0;
+  const netSales = Math.max(0, grossSales - discountShare);
+  const platformFee = Math.round((netSales * commissionRate) / 100);
+  const netPayout = netSales - platformFee;
+  const paidOut = settledPayouts.reduce((s, p) => s + (p.amount || 0), 0);
+  const balanceDue = Math.max(0, netPayout - paidOut);
+  const aov = vendorOrders.length > 0 ? Math.round(netSales / vendorOrders.length) : 0;
 
   res.json({
     success: true,
     vendorProfile: req.user.vendorProfile,
     stats: {
       grossSales,
+      discountShare,
+      netSales,
       commissionRate,
       platformFee,
       netPayout,
+      paidOut,
+      balanceDue,
       aov,
       totalProducts: products.length,
       approvedProducts: products.filter((p) => p.approvalStatus === 'approved').length,
@@ -213,6 +281,7 @@ exports.getVendorDashboard = asyncHandler(async (req, res) => {
     },
     products,
     orders: vendorOrders,
+    payouts: settledPayouts,
     returns,
     supportTickets,
   });
@@ -220,21 +289,59 @@ exports.getVendorDashboard = asyncHandler(async (req, res) => {
 
 exports.updateVendorSettings = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
-  const { storeName, description, gstin, contactPhone, bankDetails, shippingSettings, notifications } =
-    req.body;
+  const {
+    storeName,
+    description,
+    gstin,
+    contactPhone,
+    bankDetails,
+    shippingSettings,
+    notifications,
+  } = req.body;
 
-  if (storeName) user.vendorProfile.storeName = storeName;
-  if (description !== undefined) user.vendorProfile.description = description;
-  if (gstin !== undefined) user.vendorProfile.gstin = gstin;
-  if (contactPhone !== undefined) user.vendorProfile.contactPhone = contactPhone;
-  if (bankDetails) user.vendorProfile.bankDetails = { ...user.vendorProfile.bankDetails, ...bankDetails };
-  if (shippingSettings)
+  if (storeName && String(storeName).trim().length >= 2) {
+    const cleanStoreName = String(storeName).trim();
+    user.vendorProfile.storeName = cleanStoreName;
+    await Product.updateMany(
+      { vendor: req.user._id },
+      { $set: { vendorName: cleanStoreName } }
+    );
+  }
+  if (description !== undefined) user.vendorProfile.description = String(description).trim();
+  if (gstin !== undefined) {
+    const cleanGstin = String(gstin).toUpperCase().trim();
+    if (cleanGstin && !/^[0-9A-Z]{15}$/.test(cleanGstin)) {
+      throw Object.assign(new Error('Invalid 15-character GSTIN'), { statusCode: 400 });
+    }
+    user.vendorProfile.gstin = cleanGstin;
+  }
+  if (contactPhone !== undefined) {
+    const cleanPhone = String(contactPhone).trim();
+    if (cleanPhone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      throw Object.assign(new Error('Enter a valid 10-digit Indian mobile number'), {
+        statusCode: 400,
+      });
+    }
+    user.vendorProfile.contactPhone = cleanPhone;
+  }
+  if (bankDetails && typeof bankDetails === 'object') {
+    user.vendorProfile.bankDetails = {
+      ...user.vendorProfile.bankDetails,
+      ...pick(bankDetails, ['accountHolder', 'bankName', 'accountNumber', 'ifsc', 'upiId']),
+    };
+  }
+  if (shippingSettings && typeof shippingSettings === 'object') {
     user.vendorProfile.shippingSettings = {
       ...user.vendorProfile.shippingSettings,
-      ...shippingSettings,
+      ...pick(shippingSettings, ['dispatchDays', 'freeShippingAbove', 'returnPolicyNote']),
     };
-  if (notifications)
-    user.vendorProfile.notifications = { ...user.vendorProfile.notifications, ...notifications };
+  }
+  if (notifications && typeof notifications === 'object') {
+    user.vendorProfile.notifications = {
+      ...user.vendorProfile.notifications,
+      ...pick(notifications, ['emailOnOrder', 'lowStockAlert']),
+    };
+  }
 
   await user.save();
   res.json({ success: true, vendorProfile: user.vendorProfile });
@@ -242,44 +349,58 @@ exports.updateVendorSettings = asyncHandler(async (req, res) => {
 
 exports.adjustVendorStock = asyncHandler(async (req, res) => {
   const { productId, variantId, newStock } = req.body;
-  if (Number(newStock) < 0) {
-    throw Object.assign(new Error('Stock cannot be negative'), { statusCode: 400 });
+  if (
+    !mongoose.Types.ObjectId.isValid(productId) ||
+    !mongoose.Types.ObjectId.isValid(variantId)
+  ) {
+    throw Object.assign(new Error('Valid product and variant IDs required'), { statusCode: 400 });
   }
+
+  const parsedStock = Number(newStock);
+  if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+    throw Object.assign(new Error('Stock must be a non-negative whole number'), {
+      statusCode: 400,
+    });
+  }
+
   const product = await Product.findById(productId);
   if (!product) throw Object.assign(new Error('Product not found'), { statusCode: 404 });
   if (product.vendor?.toString() !== req.user._id.toString()) {
     throw Object.assign(new Error('Not authorized'), { statusCode: 403 });
   }
+
   const variant = product.variants.id(variantId);
   if (!variant) throw Object.assign(new Error('Variant not found'), { statusCode: 404 });
 
-  variant.stock = Number(newStock);
+  variant.stock = parsedStock;
   await product.save();
   res.json({ success: true, product });
 });
 
 exports.raiseVendorSupportTicket = asyncHandler(async (req, res) => {
   const { topic, message, orderNumber = '' } = req.body;
-  if (!message || message.trim().length < 5) {
+  if (!message || String(message).trim().length < 5) {
     throw Object.assign(new Error('Message must be at least 5 characters'), { statusCode: 400 });
   }
   const ticket = await SupportCase.create({
     caseNumber: `VND-${Date.now().toString().slice(-6)}`,
     name: `${req.user.vendorProfile?.storeName || req.user.name} (Vendor)`,
     email: req.user.email,
-    orderNumber,
+    orderNumber: String(orderNumber || '').trim(),
     topic: topic || 'Other',
-    message: message.trim(),
+    message: String(message).trim(),
   });
   res.status(201).json({ success: true, ticket });
 });
 
 exports.createVendorProduct = asyncHandler(async (req, res) => {
+  const safeBody = pick(req.body, VENDOR_PRODUCT_FIELDS);
   const payload = {
-    ...req.body,
+    ...safeBody,
     vendor: req.user._id,
     vendorName: req.user.vendorProfile?.storeName || req.user.name,
     approvalStatus: 'pending',
+    isActive: false,
     featuredInShowcase: false,
   };
   const product = await Product.create(payload);
@@ -287,18 +408,39 @@ exports.createVendorProduct = asyncHandler(async (req, res) => {
 });
 
 exports.updateVendorProduct = asyncHandler(async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    throw Object.assign(new Error('Invalid product ID'), { statusCode: 400 });
+  }
   const product = await Product.findById(req.params.id);
   if (!product) throw Object.assign(new Error('Product not found'), { statusCode: 404 });
   if (product.vendor?.toString() !== req.user._id.toString()) {
-    throw Object.assign(new Error('Not authorized to edit another vendor product'), { statusCode: 403 });
+    throw Object.assign(new Error('Not authorized to edit another vendor product'), {
+      statusCode: 403,
+    });
   }
-  const { approvalStatus, vendor, vendorName, featuredInShowcase, ...safeUpdate } = req.body;
+
+  const safeUpdate = pick(req.body, VENDOR_PRODUCT_FIELDS);
+
+  // Require admin re-approval if core identity or material disclosures are altered
+  const requiresReapproval =
+    safeUpdate.name !== undefined ||
+    safeUpdate.material !== undefined ||
+    safeUpdate.componentBreakdown !== undefined;
+
   Object.assign(product, safeUpdate);
+  if (requiresReapproval) {
+    product.approvalStatus = 'pending';
+    product.isActive = false;
+  }
+
   await product.save();
   res.json({ success: true, product });
 });
 
 exports.deleteVendorProduct = asyncHandler(async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    throw Object.assign(new Error('Invalid product ID'), { statusCode: 400 });
+  }
   const product = await Product.findById(req.params.id);
   if (!product) throw Object.assign(new Error('Product not found'), { statusCode: 404 });
   if (product.vendor?.toString() !== req.user._id.toString()) {
@@ -310,10 +452,25 @@ exports.deleteVendorProduct = asyncHandler(async (req, res) => {
 
 exports.updateVendorOrderItem = asyncHandler(async (req, res) => {
   const { orderId, itemId } = req.params;
-  const { itemStatus, trackingNumber } = req.body;
+  if (
+    !mongoose.Types.ObjectId.isValid(orderId) ||
+    !mongoose.Types.ObjectId.isValid(itemId)
+  ) {
+    throw Object.assign(new Error('Invalid order or item ID'), { statusCode: 400 });
+  }
 
-  const order = await Order.findById(orderId);
+  const { itemStatus, trackingNumber } = req.body;
+  if (itemStatus && !ALLOWED_ITEM_STATUSES.includes(itemStatus)) {
+    throw Object.assign(new Error('Invalid item status'), { statusCode: 400 });
+  }
+
+  const order = await Order.findById(orderId).populate('user', 'name email');
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+  if (order.orderStatus === 'Cancelled' || order.paymentStatus === 'Refunded') {
+    throw Object.assign(new Error('Cancelled or refunded orders cannot be modified'), {
+      statusCode: 400,
+    });
+  }
 
   const item = order.items.id(itemId);
   if (!item || item.vendor?.toString() !== req.user._id.toString()) {
@@ -321,8 +478,30 @@ exports.updateVendorOrderItem = asyncHandler(async (req, res) => {
   }
 
   if (itemStatus) item.itemStatus = itemStatus;
-  if (trackingNumber !== undefined) item.trackingNumber = trackingNumber;
+  if (trackingNumber !== undefined) item.trackingNumber = String(trackingNumber).trim();
+
+  // Sync overall order tracking & status when single/all items move forward
+  const allStatuses = order.items.map((i) => i.itemStatus);
+  if (allStatuses.every((s) => s === 'Delivered')) {
+    order.orderStatus = 'Delivered';
+  } else if (allStatuses.every((s) => ['Shipped', 'Delivered'].includes(s))) {
+    order.orderStatus = 'Shipped';
+    if (!order.trackingNumber && item.trackingNumber) {
+      order.trackingNumber = item.trackingNumber;
+    }
+  } else if (allStatuses.some((s) => ['Processing', 'Ready to Ship', 'Shipped'].includes(s))) {
+    if (order.orderStatus === 'Placed') order.orderStatus = 'Processing';
+  }
+
   await order.save();
 
-  res.json({ success: true, item });
+  if (order.user?.email && itemStatus && ['Shipped', 'Delivered'].includes(itemStatus)) {
+    sendEmailSafe({
+      to: order.user.email,
+      subject: `Item Update for Order ${order.orderNumber}: ${itemStatus}`,
+      html: `<p>Your item <strong>${item.name}</strong> in order <strong>${order.orderNumber}</strong> is now <strong>${itemStatus}</strong>.${item.trackingNumber ? ` Tracking Number: <strong>${item.trackingNumber}</strong>` : ''}</p>`,
+    });
+  }
+
+  res.json({ success: true, item, orderStatus: order.orderStatus });
 });

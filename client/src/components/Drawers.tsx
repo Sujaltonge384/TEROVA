@@ -1,7 +1,7 @@
 // client/src/components/Drawers.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,8 +19,10 @@ import {
   AlertCircle,
   Store,
   Download,
+  CheckCircle2,
 } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
+import { apiFetch } from '@/services/api';
 
 export default function Drawers() {
   const router = useRouter();
@@ -42,40 +44,84 @@ export default function Drawers() {
     addToCart,
     toggleWishlist,
     cartTotal,
+    showToast,
   } = useStore();
 
-  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [authTab, setAuthTab] = useState<'login' | 'register' | 'forgot' | 'reset'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resetToken, setResetToken] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
- const APK_DOWNLOAD_URL = '/VerdantHide.apk';
+  const APK_DOWNLOAD_URL = '/TEROVA.apk';
 
- const handleDownloadApk = () => {
-    setIsProfileOpen(false);
-    window.location.href = APK_DOWNLOAD_URL;
-  };
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('resetToken');
+      if (t) {
+        setResetToken(t);
+        setAuthTab('reset');
+        setIsProfileOpen(true);
+      }
+    }
+  }, [setIsProfileOpen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsCartOpen(false);
+        setIsWishlistOpen(false);
+        setIsProfileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setIsCartOpen, setIsWishlistOpen, setIsProfileOpen]);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    if (authTab === 'register' && password.length < 6) {
-      setAuthError('Password must be at least 6 characters.');
-      return;
+    setAuthNotice('');
+
+    if (authTab === 'register' || authTab === 'reset') {
+      if (password.length < 8 || !/(?=.*[A-Za-z])(?=.*\d)/.test(password)) {
+        setAuthError('Password must be 8+ characters and include letters and numbers.');
+        return;
+      }
     }
 
     setSubmitting(true);
     try {
       if (authTab === 'login') {
         await login(email, password);
-      } else {
+        setName('');
+        setEmail('');
+        setPassword('');
+      } else if (authTab === 'register') {
         await register(name, email, password);
+        setName('');
+        setEmail('');
+        setPassword('');
+      } else if (authTab === 'forgot') {
+        const res = await apiFetch<{ message: string }>('/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email }),
+        });
+        setAuthNotice(res.message || 'Reset link sent if the email is registered.');
+      } else if (authTab === 'reset') {
+        await apiFetch('/auth/reset-password', {
+          method: 'POST',
+          body: JSON.stringify({ token: resetToken, password }),
+        });
+        showToast('Password updated! Please sign in.', 'success');
+        setAuthTab('login');
+        setPassword('');
+        setResetToken('');
       }
-      setName('');
-      setEmail('');
-      setPassword('');
     } catch (err: any) {
       setAuthError(err.message || 'Authentication failed');
     } finally {
@@ -88,7 +134,7 @@ export default function Drawers() {
       {/* CART DRAWER */}
       <AnimatePresence>
         {isCartOpen && (
-          <div className="fixed inset-0 z-50 flex justify-end">
+          <div role="dialog" aria-modal="true" aria-label="Shopping Bag" className="fixed inset-0 z-50 flex justify-end">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -167,9 +213,12 @@ export default function Drawers() {
               {cart.length > 0 && (
                 <div className="border-t border-black/10 pt-4 space-y-3">
                   <div className="flex justify-between text-sm font-bold">
-                    <span>Subtotal (Free Express Shipping)</span>
+                    <span>Subtotal</span>
                     <span>₹{cartTotal.toLocaleString('en-IN')}</span>
                   </div>
+                  <p className="text-[11px] text-neutral-500">
+                    Shipping &amp; promo codes calculated at checkout.
+                  </p>
                   <button
                     onClick={() => {
                       setIsCartOpen(false);
@@ -189,7 +238,7 @@ export default function Drawers() {
       {/* WISHLIST DRAWER */}
       <AnimatePresence>
         {isWishlistOpen && (
-          <div className="fixed inset-0 z-50 flex justify-end">
+          <div role="dialog" aria-modal="true" aria-label="Wishlist" className="fixed inset-0 z-50 flex justify-end">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -272,7 +321,7 @@ export default function Drawers() {
       {/* AUTH / PROFILE MODAL */}
       <AnimatePresence>
         {isProfileOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" aria-label="Account" className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -289,7 +338,15 @@ export default function Drawers() {
               <div className="flex items-center justify-between mb-5">
                 <h3 className="flex items-center gap-2 text-lg font-extrabold">
                   <User className="h-5 w-5" />
-                  {user ? 'Your Account' : authTab === 'login' ? 'Sign In' : 'Create Account'}
+                  {user
+                    ? 'Your Account'
+                    : authTab === 'login'
+                    ? 'Sign In'
+                    : authTab === 'register'
+                    ? 'Create Account'
+                    : authTab === 'forgot'
+                    ? 'Reset Password'
+                    : 'Set New Password'}
                 </h3>
                 <button onClick={() => setIsProfileOpen(false)} aria-label="Close modal">
                   <X className="h-5 w-5" />
@@ -311,7 +368,7 @@ export default function Drawers() {
                     onClick={() => setIsProfileOpen(false)}
                     className="flex w-full items-center gap-3 rounded-xl border border-black/10 p-3.5 text-sm font-bold hover:bg-neutral-50 transition"
                   >
-                    <Package className="h-4 w-4" /> My Orders &amp; Tracking
+                    <Package className="h-4 w-4" /> My Orders &amp; Invoices
                   </Link>
                   <Link
                     href="/vendor"
@@ -322,8 +379,8 @@ export default function Drawers() {
                     {user.role === 'vendor' ? 'Vendor Seller Panel' : 'Sell With Us (Vendor Portal)'}
                   </Link>
 
-                  {user.role === 'admin' && (
-                    <Link
+                    {(user.role === 'admin' || (user.role as string) === 'staff') && (                  
+                      <Link
                       href="/admin"
                       onClick={() => setIsProfileOpen(false)}
                       className="flex w-full items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-50 p-3.5 text-sm font-bold text-amber-900 transition"
@@ -333,13 +390,13 @@ export default function Drawers() {
                   )}
 
                   <a
-                 href={APK_DOWNLOAD_URL}
-                 download="VerdantHide.apk"
-                 onClick={() => setIsProfileOpen(false)}
-                 className="flex w-full items-center gap-3 rounded-xl border border-black/10 p-3.5 text-sm font-bold hover:bg-neutral-50 transition text-left"
-               >
-                 <Download className="h-4 w-4 text-[#163C30]" /> Download Android App (APK)
-               </a>
+                    href={APK_DOWNLOAD_URL}
+                    download="TEROVA.apk"
+                    onClick={() => setIsProfileOpen(false)}
+                    className="flex w-full items-center gap-3 rounded-xl border border-black/10 p-3.5 text-sm font-bold hover:bg-neutral-50 transition text-left"
+                  >
+                    <Download className="h-4 w-4 text-[#163C30]" /> Download Android App (APK)
+                  </a>
 
                   <button
                     onClick={logout}
@@ -350,38 +407,48 @@ export default function Drawers() {
                 </div>
               ) : (
                 <>
-                  {/* Login / Register Switcher */}
-                  <div className="mb-5 grid grid-cols-2 rounded-full bg-neutral-100 p-1 text-xs font-bold">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthTab('login');
-                        setAuthError('');
-                      }}
-                      className={`rounded-full py-2 transition ${
-                        authTab === 'login' ? 'bg-[#163C30] text-white' : 'text-neutral-500'
-                      }`}
-                    >
-                      Sign In
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthTab('register');
-                        setAuthError('');
-                      }}
-                      className={`rounded-full py-2 transition ${
-                        authTab === 'register' ? 'bg-[#163C30] text-white' : 'text-neutral-500'
-                      }`}
-                    >
-                      Register
-                    </button>
-                  </div>
+                  {(authTab === 'login' || authTab === 'register') && (
+                    <div className="mb-5 grid grid-cols-2 rounded-full bg-neutral-100 p-1 text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthTab('login');
+                          setAuthError('');
+                          setAuthNotice('');
+                        }}
+                        className={`rounded-full py-2 transition ${
+                          authTab === 'login' ? 'bg-[#163C30] text-white' : 'text-neutral-500'
+                        }`}
+                      >
+                        Sign In
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthTab('register');
+                          setAuthError('');
+                          setAuthNotice('');
+                        }}
+                        className={`rounded-full py-2 transition ${
+                          authTab === 'register' ? 'bg-[#163C30] text-white' : 'text-neutral-500'
+                        }`}
+                      >
+                        Register
+                      </button>
+                    </div>
+                  )}
 
                   {authError && (
                     <div className="mb-4 flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       <span>{authError}</span>
+                    </div>
+                  )}
+
+                  {authNotice && (
+                    <div className="mb-4 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>{authNotice}</span>
                     </div>
                   )}
 
@@ -399,28 +466,63 @@ export default function Drawers() {
                         className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
                       />
                     )}
-                    <input
-                      id="drawer-email"
-                      name="email"
-                      autoComplete="email"
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Email address"
-                      className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
-                    />
-                    <input
-                      id="drawer-password"
-                      name="password"
-                      autoComplete={authTab === 'login' ? 'current-password' : 'new-password'}
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Password (min 6 chars)"
-                      className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
-                    />
+                    {authTab !== 'reset' && (
+                      <input
+                        id="drawer-email"
+                        name="email"
+                        autoComplete="email"
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="Email address"
+                        className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
+                      />
+                    )}
+                    {authTab === 'reset' && (
+                      <input
+                        type="text"
+                        required
+                        value={resetToken}
+                        onChange={(e) => setResetToken(e.target.value)}
+                        placeholder="Reset token from email"
+                        className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-xs font-mono outline-none focus:border-black"
+                      />
+                    )}
+                    {authTab !== 'forgot' && (
+                      <input
+                        id="drawer-password"
+                        name="password"
+                        autoComplete={authTab === 'login' ? 'current-password' : 'new-password'}
+                        type="password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={
+                          authTab === 'login'
+                            ? 'Password'
+                            : 'Password (8+ chars, letters & numbers)'
+                        }
+                        className="w-full rounded-xl border border-black/15 px-3.5 py-3 text-sm outline-none focus:border-black"
+                      />
+                    )}
+
+                    {authTab === 'login' && (
+                      <div className="text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthTab('forgot');
+                            setAuthError('');
+                            setAuthNotice('');
+                          }}
+                          className="text-xs font-semibold text-[#163C30] hover:underline"
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                    )}
+
                     <button
                       type="submit"
                       disabled={submitting}
@@ -430,21 +532,38 @@ export default function Drawers() {
                         ? 'Please wait...'
                         : authTab === 'login'
                         ? 'Sign In'
-                        : 'Create Account'}
+                        : authTab === 'register'
+                        ? 'Create Account'
+                        : authTab === 'forgot'
+                        ? 'Send Reset Link'
+                        : 'Update Password'}
                     </button>
+
+                    {(authTab === 'forgot' || authTab === 'reset') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthTab('login');
+                          setAuthError('');
+                          setAuthNotice('');
+                        }}
+                        className="w-full text-center text-xs font-semibold text-neutral-500 hover:underline"
+                      >
+                        ← Back to Sign In
+                      </button>
+                    )}
                   </form>
 
-                 {/* Download APK shortcut for guests */}
-                 <div className="pt-3 border-t border-black/10 mt-3">
-                 <a
-                   href={APK_DOWNLOAD_URL}
-                   download="TEROVA.apk"
-                   onClick={() => setIsProfileOpen(false)}
-                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-black/10 py-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50 transition"
-                 >
-                   <Download className="h-3.5 w-3.5 text-[#163C30]" /> Download Android App (APK)
-                 </a>
-               </div>
+                  <div className="pt-3 border-t border-black/10 mt-3">
+                    <a
+                      href={APK_DOWNLOAD_URL}
+                      download="TEROVA.apk"
+                      onClick={() => setIsProfileOpen(false)}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-black/10 py-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50 transition"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#163C30]" /> Download Android App (APK)
+                    </a>
+                  </div>
                 </>
               )}
             </motion.div>

@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Package, Truck } from 'lucide-react';
+import { FileText, Package, Truck } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
 import Navbar from '@/components/Navbar';
@@ -28,6 +28,33 @@ export default function MyOrdersPage() {
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [user]);
+
+  useEffect(() => {
+    if (!returnOrder) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setReturnOrder(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [returnOrder]);
+
+  const handleOpenInvoice = async (orderId: string) => {
+    try {
+      const token = localStorage.getItem('vh_token');
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+      const res = await fetch(`${apiBase}/orders/${orderId}/invoice?format=html`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Could not load invoice');
+      const html = await res.text();
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (err: any) {
+      showToast(err.message || 'Could not open invoice', 'error');
+    }
+  };
 
   const handleSubmitReturn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,13 +165,24 @@ export default function MyOrdersPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-3 text-sm font-black">
                   <span className="text-xs font-semibold text-neutral-500">
                     {order.couponCode
-                      ? `Promo ${order.couponCode} applied (−₹${(order.discountAmount || 0).toLocaleString('en-IN')})`
-                      : 'Standard Free Delivery'}
+                      ? `Promo ${order.couponCode} (−₹${(order.discountAmount || 0).toLocaleString('en-IN')})`
+                      : order.shippingFee > 0
+                      ? `Shipping: ₹${order.shippingFee}`
+                      : 'Free Express Delivery'}
                   </span>
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenInvoice(order._id)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-black/20 px-4 py-1.5 text-xs font-bold hover:bg-neutral-100"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Invoice
+                    </button>
+
                     {order.orderStatus !== 'Cancelled' && (
                       <button
+                        type="button"
                         onClick={() => {
                           setReturnOrder(order);
                           setReturnType(order.orderStatus === 'Delivered' ? 'Return' : 'Cancellation');
@@ -154,6 +192,7 @@ export default function MyOrdersPage() {
                         {order.orderStatus === 'Delivered' ? 'Request Return' : 'Request Cancel'}
                       </button>
                     )}
+
                     <span>Total: ₹{order.totalAmount.toLocaleString('en-IN')}</span>
                   </div>
                 </div>
@@ -165,7 +204,12 @@ export default function MyOrdersPage() {
 
       {/* Return / Cancellation Request Modal */}
       {returnOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Submit return or cancellation request"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
           <form
             onSubmit={handleSubmitReturn}
             className="w-full max-w-md rounded-3xl bg-white p-6 space-y-4 shadow-2xl"

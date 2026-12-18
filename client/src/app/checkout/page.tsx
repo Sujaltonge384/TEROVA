@@ -20,6 +20,7 @@ import { apiFetch } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { trackEvent } from '@/utils/analytics';
 
 declare global {
   interface Window {
@@ -146,6 +147,11 @@ export default function CheckoutPage() {
 
     clearCart();
     setPlacedOrder(res.order);
+    trackEvent('purchase', {
+  transaction_id: res.order.orderNumber,
+  currency: 'INR',
+  value: res.order.totalAmount,
+});
     showToast(`Order ${res.order.orderNumber} confirmed!`, 'success');
   };
 
@@ -173,6 +179,7 @@ export default function CheckoutPage() {
     }
 
     setPlacing(true);
+    trackEvent('begin_checkout', { currency: 'INR', value: finalTotal });
     try {
       // 1. CASH ON DELIVERY
       if (paymentMethod === 'COD') {
