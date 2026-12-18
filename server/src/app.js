@@ -7,24 +7,28 @@ const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 
-// Trust Render's reverse proxy (required for express-rate-limit in production)
+// Trust Render's reverse proxy (required for express-rate-limit and client IP in production)
 app.set('trust proxy', 1);
 
 // 1. Security HTTP Headers
 app.disable('x-powered-by');
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: false,
+  })
+);
 
-// 2. Strict Production CORS (no blanket *.vercel.app wildcard)
+// 2. Strict Production CORS with Explicit Preflight Support
 const extraOrigins = (process.env.ADDITIONAL_ALLOWED_ORIGINS || '')
   .split(',')
   .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean);
 
 const allowedOrigins = [
-  process.env.CLIENT_URL?.replace(/\/$/, ''),
   'https://www.terovaa.cv',
   'https://terovaa.cv',
   'https://verdant-hide.vercel.app',
+  process.env.CLIENT_URL?.replace(/\/$/, ''),
   ...extraOrigins,
   ...(process.env.NODE_ENV !== 'production'
     ? ['http://localhost:3000', 'http://127.0.0.1:3000']
@@ -35,26 +39,45 @@ const previewOriginRegex = process.env.VERCEL_PREVIEW_REGEX
   ? new RegExp(process.env.VERCEL_PREVIEW_REGEX)
   : null;
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        (previewOriginRegex && previewOriginRegex.test(origin))
-      ) {
-        callback(null, true);
-      } else {
-        callback(new Error('Not allowed by CORS'));
-      }
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  })
-);
+const isOriginAllowed = (origin) => {
+  if (!origin) return true; // Allow non-browser requests (Postman, server-to-server, mobile app)
+  const cleanOrigin = origin.replace(/\/$/, '').toLowerCase();
 
-// 3. Cap payload size & capture rawBody for webhook HMAC checks
+  if (allowedOrigins.some((o) => o.toLowerCase() === cleanOrigin)) return true;
+  if (/^https?:\/\/([a-z0-9-]+\.)?terovaa\.cv$/i.test(cleanOrigin)) return true;
+  if (previewOriginRegex && previewOriginRegex.test(cleanOrigin)) return true;
+
+  return false;
+};
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (isOriginAllowed(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS blocked for origin: ${origin}`));
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Requested-With',
+    'Accept',
+    'Origin',
+  ],
+  exposedHeaders: ['Set-Cookie'],
+  optionsSuccessStatus: 204,
+};
+
+// Apply CORS to all incoming requests
+app.use(cors(corsOptions));
+
+// Explicitly answer preflight OPTIONS requests across all routes
+app.options('*', cors(corsOptions));
+
+// 3. Cap payload size & capture rawBody for Razorpay webhook HMAC checks
 const captureRawBody = (req, res, buf) => {
   if (buf && buf.length) {
     req.rawBody = buf.toString('utf8');
@@ -62,6 +85,7 @@ const captureRawBody = (req, res, buf) => {
 };
 
 app.use('/api/v1/cms', express.json({ limit: '250kb', verify: captureRawBody }));
+app.use('/api/v1/user', express.json({ limit: '250kb', verify: captureRawBody }));
 app.use(express.json({ limit: '200kb', verify: captureRawBody }));
 
 // 4. Recursive NoSQL Injection Sanitizer (body, params, AND query)
@@ -92,12 +116,20 @@ app.use((req, res, next) => {
   next();
 });
 
-// 5. Layered Rate Limiters
-app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }));
+// 5. Layered Rate Limiters (Preflight OPTIONS always skipped)
+app.use(
+  '/api',
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    skip: (req) => req.method === 'OPTIONS',
+  })
+);
 
 const authBruteLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
+  skip: (req) => req.method === 'OPTIONS',
   message: {
     success: false,
     message: 'Too many authentication attempts. Try again in 15 minutes.',
@@ -105,6 +137,7 @@ const authBruteLimiter = rateLimit({
 });
 
 app.use('/api/v1/auth/login', authBruteLimiter);
+app.use('/api/v1/auth/verify-2fa', authBruteLimiter);
 app.use('/api/v1/auth/register', authBruteLimiter);
 app.use('/api/v1/auth/forgot-password', authBruteLimiter);
 app.use('/api/v1/auth/reset-password', authBruteLimiter);
@@ -114,6 +147,7 @@ app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 25,
+    skip: (req) => req.method === 'OPTIONS',
     message: { success: false, message: 'Too many support requests. Please wait.' },
   })
 );
@@ -123,6 +157,7 @@ app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 40,
+    skip: (req) => req.method === 'OPTIONS',
     message: { success: false, message: 'Too many order requests. Please slow down.' },
   })
 );
