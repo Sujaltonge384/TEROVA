@@ -62,7 +62,7 @@ const captureRawBody = (req, res, buf) => {
 };
 
 app.use('/api/v1/cms', express.json({ limit: '250kb', verify: captureRawBody }));
-app.use(express.json({ limit: '10kb', verify: captureRawBody }));
+app.use(express.json({ limit: '200kb', verify: captureRawBody }));
 
 // 4. Recursive NoSQL Injection Sanitizer (body, params, AND query)
 const sanitizeObject = (obj) => {

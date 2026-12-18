@@ -14,13 +14,11 @@ import {
   CheckCircle2,
   KeyRound,
   ShieldCheck,
-  Camera,
   Mail,
   Phone,
   User as UserIcon,
-  Sparkles,
 } from 'lucide-react';
-import { apiFetch, apiUpload } from '@/services/api';
+import { apiFetch } from '@/services/api';
 import { useStore } from '@/context/StoreContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -44,10 +42,8 @@ export default function ProfilePage() {
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
   const [addresses, setAddresses] = useState<any[]>([]);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [showAddrForm, setShowAddrForm] = useState(false);
 
   const [newAddr, setNewAddr] = useState({
@@ -60,7 +56,7 @@ export default function ProfilePage() {
     pincode: '',
   });
 
-  // Change Password State
+  // Security & Password State
   const [pwdForm, setPwdForm] = useState({ currentPassword: '', newPassword: '' });
   const [changingPwd, setChangingPwd] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
@@ -78,45 +74,8 @@ export default function ProfilePage() {
     if (!user) return;
     setName(user.name || '');
     setPhone(user.phone || '');
-    setAvatarUrl((user as any).avatarUrl || '');
     setAddresses(user.addresses || []);
   }, [user]);
-
-  const handleAvatarUpload = async (file?: File) => {
-    if (!file) return;
-    setUploadingAvatar(true);
-    try {
-      const fd = new FormData();
-      fd.append('image', file);
-      const res = await apiUpload('/admin/upload', fd);
-      setAvatarUrl(res.url);
-
-      await apiFetch('/user/profile', {
-        method: 'PUT',
-        body: JSON.stringify({ avatarUrl: res.url }),
-      });
-      await refreshUser();
-      showToast('Profile photo updated!', 'success');
-    } catch (err: any) {
-      showToast(err.message || 'Could not upload photo', 'error');
-    } finally {
-      setUploadingAvatar(false);
-    }
-  };
-
-  const handleRemoveAvatar = async () => {
-    try {
-      setAvatarUrl('');
-      await apiFetch('/user/profile', {
-        method: 'PUT',
-        body: JSON.stringify({ avatarUrl: '' }),
-      });
-      await refreshUser();
-      showToast('Profile photo removed.', 'info');
-    } catch (err: any) {
-      showToast(err.message || 'Could not remove photo', 'error');
-    }
-  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,7 +83,7 @@ export default function ProfilePage() {
     try {
       await apiFetch('/user/profile', {
         method: 'PUT',
-        body: JSON.stringify({ name, phone, avatarUrl }),
+        body: JSON.stringify({ name, phone }),
       });
       await refreshUser();
       showToast('Profile details updated!', 'success');
@@ -272,9 +231,7 @@ export default function ProfilePage() {
       <Navbar />
 
       <main className="mx-auto w-full max-w-5xl flex-1 pt-28 pb-20 px-4 sm:px-6 md:px-12">
-        {/* ============================================================== */}
-        {/* LOGGED-OUT STATE (PHOTO 3) */}
-        {/* ============================================================== */}
+        {/* LOGGED-OUT STATE */}
         {!user ? (
           <div className="mx-auto max-w-md rounded-3xl bg-white p-8 sm:p-10 text-center shadow-lg border border-black/10 space-y-6">
             <div className="relative mx-auto flex h-20 w-20 items-center justify-center">
@@ -303,41 +260,13 @@ export default function ProfilePage() {
             </button>
           </div>
         ) : (
-          /* ============================================================== */
           /* LOGGED-IN ACCOUNT DASHBOARD */
-          /* ============================================================== */
           <div className="space-y-8">
             {/* Profile Header Hero Card */}
             <div className="flex flex-col gap-6 rounded-3xl bg-[#132617] p-6 sm:p-8 text-[#F7F5EE] sm:flex-row sm:items-center sm:justify-between shadow-xl">
               <div className="flex items-center gap-4 sm:gap-6">
-                {/* Profile Photo / Avatar with Live Camera Upload */}
-                <div className="relative group shrink-0">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={user.name}
-                      className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl object-cover border-2 border-[#D4AF37] shadow-md"
-                    />
-                  ) : (
-                    <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-[#0F2921] border-2 border-[#D4AF37] text-[#D4AF37] text-2xl sm:text-3xl font-black tracking-wider">
-                      {getInitials(user.name)}
-                    </div>
-                  )}
-
-                  <label
-                    htmlFor="avatar-file-input"
-                    className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#D4AF37] text-[#132617] shadow-md cursor-pointer hover:scale-110 transition"
-                    title="Upload profile photo"
-                  >
-                    <Camera className="h-4 w-4" />
-                    <input
-                      id="avatar-file-input"
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleAvatarUpload(e.target.files?.[0])}
-                    />
-                  </label>
+                <div className="flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center rounded-2xl bg-[#0F2921] border-2 border-[#D4AF37] text-[#D4AF37] text-2xl sm:text-3xl font-black tracking-wider shadow-md">
+                  {getInitials(user.name)}
                 </div>
 
                 <div>
@@ -355,20 +284,6 @@ export default function ProfilePage() {
                   <p className="text-xs sm:text-sm text-neutral-300 flex items-center gap-1.5 mt-0.5">
                     <Mail className="h-3.5 w-3.5 text-[#D4AF37]" /> {user.email}
                   </p>
-                  {uploadingAvatar && (
-                    <p className="text-[11px] text-[#D4AF37] mt-1 font-semibold animate-pulse">
-                      Uploading new photo...
-                    </p>
-                  )}
-                  {avatarUrl && !uploadingAvatar && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveAvatar}
-                      className="text-[10px] text-neutral-400 hover:text-rose-400 underline mt-1 block"
-                    >
-                      Remove photo
-                    </button>
-                  )}
                 </div>
               </div>
 

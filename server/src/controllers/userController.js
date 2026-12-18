@@ -85,22 +85,30 @@ exports.toggleWishlist = asyncHandler(async (req, res) => {
 
 exports.updateProfile = asyncHandler(async (req, res) => {
   const name = req.body.name !== undefined ? String(req.body.name).trim() : undefined;
-  const phone = req.body.phone !== undefined ? String(req.body.phone).trim() : undefined;
-  const avatarUrl = req.body.avatarUrl !== undefined ? String(req.body.avatarUrl).trim() : undefined;
+  const rawPhone = req.body.phone !== undefined ? String(req.body.phone).trim() : undefined;
 
   if (name !== undefined && name.length < 2) {
     throw Object.assign(new Error('Name must be at least 2 characters'), { statusCode: 400 });
   }
-  if (phone !== undefined && phone !== '' && !/^[6-9]\d{9}$/.test(phone)) {
-    throw Object.assign(new Error('Enter a valid 10-digit Indian mobile number'), {
-      statusCode: 400,
-    });
+
+  let cleanPhone = undefined;
+  if (rawPhone !== undefined) {
+    if (rawPhone === '') {
+      cleanPhone = '';
+    } else {
+      const digits = rawPhone.replace(/\D/g, '').replace(/^91/, '').replace(/^0/, '');
+      if (digits.length > 0 && !/^[6-9]\d{9}$/.test(digits)) {
+        throw Object.assign(new Error('Enter a valid 10-digit Indian mobile number'), {
+          statusCode: 400,
+        });
+      }
+      cleanPhone = digits;
+    }
   }
 
   const updates = {};
   if (name !== undefined) updates.name = name;
-  if (phone !== undefined) updates.phone = phone;
-  if (avatarUrl !== undefined) updates.avatarUrl = avatarUrl;
+  if (cleanPhone !== undefined) updates.phone = cleanPhone;
 
   const user = await User.findByIdAndUpdate(req.user._id, updates, {
     new: true,
@@ -114,7 +122,6 @@ exports.updateProfile = asyncHandler(async (req, res) => {
       name: user.name,
       email: user.email,
       phone: user.phone,
-      avatarUrl: user.avatarUrl || '',
       role: user.role,
       addresses: user.addresses,
     },
