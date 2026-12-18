@@ -9,6 +9,7 @@ const {
   updateProfile,
   addAddress,
   deleteAddress,
+  deleteAccount,
 } = require('../controllers/userController');
 
 const profileSchema = z.object({
