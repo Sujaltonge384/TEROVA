@@ -36,15 +36,20 @@ export default function InstallPrompt() {
     setIsIOS(isIOSDevice);
     setIsAndroid(isAndroidDevice);
 
-    const onBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-      // Show even if dismissed earlier only if not dismissed in last 3 days
-      const dismissedAt = localStorage.getItem('TRV_apk_dismissed');
-      if (!dismissedAt || Date.now() - Number(dismissedAt) >= 3 * 24 * 60 * 60 * 1000) {
-        setVisible(true);
-      }
-    };
+   const onBeforeInstallPrompt = (e: Event) => {
+  const dismissedAt = localStorage.getItem('TRV_apk_dismissed');
+  const isDismissed =
+    Boolean(dismissedAt) &&
+    Date.now() - Number(dismissedAt) < 3 * 24 * 60 * 60 * 1000;
+
+  if (isDismissed || window.location.pathname.startsWith('/admin')) {
+    return; // Let Chrome handle normally without suppressing silently
+  }
+
+  e.preventDefault();
+  setDeferredPrompt(e);
+  setVisible(true);
+};
 
     const onAppInstalled = () => {
       setDeferredPrompt(null);
