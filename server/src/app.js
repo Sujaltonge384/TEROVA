@@ -18,7 +18,7 @@ app.use(
   })
 );
 
-// 2. Strict Production CORS with Explicit Preflight Support
+// 2. Strict Production CORS with Explicit Preflight Support (Express 5 Safe)
 const extraOrigins = (process.env.ADDITIONAL_ALLOWED_ORIGINS || '')
   .split(',')
   .map((o) => o.trim().replace(/\/$/, ''))
@@ -40,7 +40,7 @@ const previewOriginRegex = process.env.VERCEL_PREVIEW_REGEX
   : null;
 
 const isOriginAllowed = (origin) => {
-  if (!origin) return true; // Allow non-browser requests (Postman, server-to-server, mobile app)
+  if (!origin) return true;
   const cleanOrigin = origin.replace(/\/$/, '').toLowerCase();
 
   if (allowedOrigins.some((o) => o.toLowerCase() === cleanOrigin)) return true;
@@ -55,7 +55,7 @@ const corsOptions = {
     if (isOriginAllowed(origin)) {
       callback(null, true);
     } else {
-      callback(new Error(`CORS blocked for origin: ${origin}`));
+      callback(null, false);
     }
   },
   credentials: true,
@@ -71,11 +71,8 @@ const corsOptions = {
   optionsSuccessStatus: 204,
 };
 
-// Apply CORS to all incoming requests
 app.use(cors(corsOptions));
-
-// Explicitly answer preflight OPTIONS requests across all routes
-app.options('*', cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 
 // 3. Cap payload size & capture rawBody for Razorpay webhook HMAC checks
 const captureRawBody = (req, res, buf) => {
