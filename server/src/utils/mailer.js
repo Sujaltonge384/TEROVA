@@ -1,30 +1,33 @@
 // server/src/utils/mailer.js
 const nodemailer = require('nodemailer');
 
-const getTransporter = () => {
-  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: false,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  });
-};
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || 'smtppro.zoho.in',
+  port: Number(process.env.SMTP_PORT) || 465,
+  secure: String(process.env.SMTP_SECURE) === 'true', // true for port 465
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+});
 
-exports.sendEmailSafe = async ({ to, subject, html }) => {
+exports.sendEmailSafe = async ({ to, subject, html, text }) => {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    console.log(`[SMTP Skipped - Keys missing]: Email to ${to} | Subject: "${subject}"`);
+    return null;
+  }
+
   try {
-    const transporter = getTransporter();
-    if (!transporter) {
-      console.log(`[Email Skipped - SMTP not configured] To: ${to} | ${subject}`);
-      return;
-    }
-    await transporter.sendMail({
-      from: process.env.EMAIL_FROM || process.env.SMTP_USER,
+    const info = await transporter.sendMail({
+      from: process.env.EMAIL_FROM || `"TEROVA Atelier" <${process.env.SMTP_USER}>`,
       to,
       subject,
       html,
+      text: text || html.replace(/<[^>]+>/g, ''),
     });
+    return info;
   } catch (err) {
-    console.error('Email failed (non-blocking):', err.message);
+    console.error('Mail dispatch failed:', err.message);
+    return null;
   }
 };

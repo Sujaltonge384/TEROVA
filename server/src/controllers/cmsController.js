@@ -122,9 +122,19 @@ const ABOUT_FIELDS = [
   'heroTitle',
   'heroSubtitle',
   'storyParagraphs',
+  'mission',
+  'vision',
+  'coreValues',
+  'whatWeDo',
+  'uspPoints',
   'milestones',
   'achievements',
+  'certifications',
   'team',
+  'businessApproach',
+  'futureGoals',
+  'ctaTitle',
+  'ctaSubtitle',
 ];
 
 const CONTACT_FIELDS = [

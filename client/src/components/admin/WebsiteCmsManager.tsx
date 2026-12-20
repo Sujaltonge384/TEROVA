@@ -1305,6 +1305,74 @@ export default function WebsiteCmsManager({
             </div>
           )}
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <label className="text-[11px] font-bold uppercase text-neutral-500">
+                      Our Mission
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={siteForm.about.mission || ''}
+                      onChange={(e) =>
+                        setSiteForm({
+                          ...siteForm,
+                          about: { ...siteForm.about, mission: e.target.value },
+                        })
+                      }
+                      placeholder="Company Mission"
+                      className="mt-1 w-full rounded-xl border px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold uppercase text-neutral-500">
+                      Our Vision
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={siteForm.about.vision || ''}
+                      onChange={(e) =>
+                        setSiteForm({
+                          ...siteForm,
+                          about: { ...siteForm.about, vision: e.target.value },
+                        })
+                      }
+                      placeholder="Long-Term Vision"
+                      className="mt-1 w-full rounded-xl border px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    value={siteForm.about.ctaTitle || ''}
+                    onChange={(e) =>
+                      setSiteForm({
+                        ...siteForm,
+                        about: { ...siteForm.about, ctaTitle: e.target.value },
+                      })
+                    }
+                    placeholder="Bottom CTA Headline (e.g. Let's Build Something Great Together.)"
+                    className="rounded-xl border px-3.5 py-2 text-xs font-bold"
+                  />
+                  <input
+                    value={(siteForm.about.certifications || []).join(', ')}
+                    onChange={(e) =>
+                      setSiteForm({
+                        ...siteForm,
+                        about: {
+                          ...siteForm.about,
+                          certifications: e.target.value
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean),
+                        },
+                      })
+                    }
+                    placeholder="Certifications (comma separated)"
+                    className="rounded-xl border px-3.5 py-2 text-xs"
+                  />
+                </div>
+
           {/* SUB-TAB: CONTACT US */}
           {siteSubTab === 'contact' && siteForm?.contact && (
             <div className="max-w-3xl rounded-2xl bg-white p-6 border border-black/10 space-y-4">

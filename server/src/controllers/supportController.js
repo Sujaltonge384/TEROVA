@@ -36,7 +36,7 @@ exports.createTicket = asyncHandler(async (req, res) => {
     subject: `[${ticket.caseNumber}] Support Request Received — TEROVA`,
     html: `<p>Hi ${name},</p><p>We have received your request (${topic}) under reference <strong>${ticket.caseNumber}</strong>. Our Grievance &amp; Client Care team acknowledges enquiries within 48 hours.</p>`,
   });
-
+  
   res.status(201).json({ success: true, ticket });
 });
 
