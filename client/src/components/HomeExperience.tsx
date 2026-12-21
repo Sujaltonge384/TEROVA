@@ -163,25 +163,29 @@ export default function HomeExperience() {
   const { addToCart, toggleWishlist, isInWishlist } = useStore();
 
   useEffect(() => {
-    Promise.all([
-      apiFetch<{ products: any[] }>('/products?showcase=true').catch(() => null),
-      apiFetch<{ siteContent: any }>('/cms/site').catch(() => null),
-      apiFetch<{ testimonials: any[] }>('/cms/testimonials?featured=true').catch(() => null),
-      apiFetch<{ articles: any[] }>('/cms/articles?featured=true').catch(() => null),
-    ]).then(([prodRes, siteRes, testRes, artRes]) => {
-      if (prodRes?.products && prodRes.products.length >= 2) {
-        setProducts(prodRes.products);
-      }
-      if (siteRes?.siteContent?.home) {
-        setHomeCms((prev: any) => ({ ...prev, ...siteRes.siteContent.home }));
-      }
-      if (testRes?.testimonials) {
-        setFeaturedTestimonials(testRes.testimonials.slice(0, 3));
-      }
-      if (artRes?.articles) {
-        setFeaturedArticles(artRes.articles.slice(0, 3));
-      }
-    });
+    const timer = setTimeout(() => {
+      Promise.all([
+        apiFetch<{ products: any[] }>('/products?showcase=true').catch(() => null),
+        apiFetch<{ siteContent: any }>('/cms/site').catch(() => null),
+        apiFetch<{ testimonials: any[] }>('/cms/testimonials?featured=true').catch(() => null),
+        apiFetch<{ articles: any[] }>('/cms/articles?featured=true').catch(() => null),
+      ]).then(([prodRes, siteRes, testRes, artRes]) => {
+        if (prodRes?.products && prodRes.products.length >= 2) {
+          setProducts(prodRes.products);
+        }
+        if (siteRes?.siteContent?.home) {
+          setHomeCms((prev: any) => ({ ...prev, ...siteRes.siteContent.home }));
+        }
+        if (testRes?.testimonials) {
+          setFeaturedTestimonials(testRes.testimonials.slice(0, 3));
+        }
+        if (artRes?.articles) {
+          setFeaturedArticles(artRes.articles.slice(0, 3));
+        }
+      });
+    }, 1200);
+
+    return () => clearTimeout(timer);
   }, []);
 
   const isShowcaseActive = stage >= 0 && stage < products.length;
@@ -262,9 +266,8 @@ export default function HomeExperience() {
     homeCms.visionStats?.length > 0 ? homeCms.visionStats : DEFAULT_HOME_CMS.visionStats;
 
   return (
-    <motion.main
-      animate={{ backgroundColor: activeBg, color: activeText }}
-      transition={{ duration: 0.7, ease: 'easeInOut' }}
+    <main
+      style={{ backgroundColor: activeBg, color: activeText }}
       onTouchStart={(e) => (touchStartY.current = e.touches[0].clientY)}
       onTouchEnd={(e) => {
         const diff = touchStartY.current - e.changedTouches[0].clientY;
@@ -275,173 +278,166 @@ export default function HomeExperience() {
         }
         if (Math.abs(diff) > 45) navigateStage(diff > 0 ? 1 : -1);
       }}
-      className="relative h-[100dvh] w-full overflow-hidden select-none"
+      className="relative h-[100dvh] w-full overflow-hidden select-none transition-colors duration-700 ease-in-out"
     >
       <Navbar
         transparentMode={isShowcaseActive}
         isDarkTheme={activeVariant?.theme?.isDark ?? false}
       />
 
-      <AnimatePresence mode="wait">
-        {/* ============================================================== */}
-        {/* STAGE -1: BOTANICAL ARCH EDITORIAL HERO (LCP OPTIMIZED) */}
-        {/* ============================================================== */}
-        {stage === -1 && (
-          <motion.section
-            key="intro-hero"
-            initial={false}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, y: -50 }}
-            transition={{ duration: 0.45 }}
-            className="relative flex h-full w-full items-center overflow-x-hidden overflow-y-auto bg-gradient-to-br from-[#F7F5EE] via-[#F2F0E6] to-[#DDE4D3]"
+      {/* ============================================================== */}
+      {/* STAGE -1: BOTANICAL ARCH EDITORIAL HERO (ZERO FRAMER OVERHEAD) */}
+      {/* ============================================================== */}
+      {stage === -1 && (
+        <section
+          key="intro-hero"
+          className="relative flex h-full w-full items-center overflow-x-hidden overflow-y-auto bg-gradient-to-br from-[#F7F5EE] via-[#F2F0E6] to-[#DDE4D3]"
+        >
+          {/* Above-the-fold Watercolor Foliage — Eagerly loaded */}
+          <img
+            src="/images/leaf-top-left.jpg"
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            decoding="async"
+            className="pointer-events-none absolute top-0 left-0 z-0 h-44 w-auto mix-blend-multiply opacity-90 sm:h-60 md:h-72 lg:h-88"
+          />
+
+          <img
+            src="/images/leaf-branch.jpg"
+            alt=""
+            aria-hidden="true"
+            loading="eager"
+            decoding="async"
+            className="pointer-events-none absolute -top-4 -right-4 z-0 h-64 w-auto mix-blend-multiply opacity-80 sm:h-80 md:h-[420px] lg:h-[500px]"
+          />
+
+          {/* Bottom Curved Olive-Sage Wave */}
+          <svg
+            viewBox="0 0 1440 220"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute bottom-0 left-0 right-0 h-28 w-full md:h-36"
           >
-            {/* Watercolor Leaf Bunch — Deferred */}
-            <img
-              src="/images/leaf-top-left.jpg"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-              fetchPriority="low"
-              className="pointer-events-none absolute top-0 left-0 z-0 h-44 w-auto mix-blend-multiply opacity-90 sm:h-60 md:h-72 lg:h-88"
+            <path
+              d="M0,120 C260,30 560,210 920,145 C1180,98 1340,120 1440,140 L1440,220 L0,220 Z"
+              fill="#8C9E78"
+              fillOpacity="0.45"
             />
-
-            {/* Watercolor Leaf Branch — Deferred */}
-            <img
-              src="/images/leaf-branch.jpg"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-              fetchPriority="low"
-              className="pointer-events-none absolute -top-4 -right-4 z-0 h-64 w-auto mix-blend-multiply opacity-80 sm:h-80 md:h-[420px] lg:h-[500px]"
+            <path
+              d="M0,150 C320,85 620,225 1020,155 C1240,115 1370,135 1440,155"
+              fill="none"
+              stroke="#6A7C57"
+              strokeOpacity="0.45"
+              strokeWidth="2"
             />
+          </svg>
 
-            {/* Bottom Curved Olive-Sage Wave */}
-            <svg
-              viewBox="0 0 1440 220"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute bottom-0 left-0 right-0 h-28 w-full md:h-36"
-            >
-              <path
-                d="M0,120 C260,30 560,210 920,145 C1180,98 1340,120 1440,140 L1440,220 L0,220 Z"
-                fill="#8C9E78"
-                fillOpacity="0.45"
-              />
-              <path
-                d="M0,150 C320,85 620,225 1020,155 C1240,115 1370,135 1440,155"
-                fill="none"
-                stroke="#6A7C57"
-                strokeOpacity="0.45"
-                strokeWidth="2"
-              />
-            </svg>
+          {/* 2-Column Hero Grid */}
+          <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-6 pt-20 pb-10 md:px-12 lg:grid-cols-12">
+            <div className="lg:col-span-6 flex flex-col items-start text-left">
+              <span className="mb-4 inline-flex items-center rounded-full border border-[#8E9B82]/50 bg-[#F7F5EE]/80 px-4 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[#47543B]">
+                {homeCms.heroEyebrow}
+              </span>
 
-            {/* 2-Column Hero Grid */}
-            <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-6 pt-20 pb-10 md:px-12 lg:grid-cols-12">
-              <div className="lg:col-span-6 flex flex-col items-start text-left">
-                <span className="mb-4 inline-flex items-center rounded-full border border-[#8E9B82]/50 bg-[#F7F5EE]/80 px-4 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[#47543B]">
-                  {homeCms.heroEyebrow}
+              <h1 className="text-3xl font-black leading-[1.08] tracking-tight text-[#252A22] sm:text-4xl xl:text-[46px]">
+                {homeCms.heroHeadline}
+                <br />
+                <span
+                  style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
+                  className="italic font-normal text-[#4F5E3F] text-[1.08em]"
+                >
+                  {homeCms.heroItalicAccent}
                 </span>
+              </h1>
 
-                <h1 className="text-3xl font-black leading-[1.08] tracking-tight text-[#252A22] sm:text-4xl xl:text-[46px]">
-                  {homeCms.heroHeadline}
-                  <br />
-                  <span
-                    style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
-                    className="italic font-normal text-[#4F5E3F] text-[1.08em]"
-                  >
-                    {homeCms.heroItalicAccent}
+              <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#585E53] md:text-base">
+                {homeCms.heroSubheadline}
+              </p>
+
+              {homeCms.announcementEnabled && homeCms.announcementText && (
+                <Link
+                  href={homeCms.announcementLinkHref || '/collection'}
+                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#132617]/8 border border-[#132617]/15 px-3.5 py-1.5 text-[11px] font-semibold text-[#132617] hover:bg-[#132617]/12 transition"
+                >
+                  <Sparkles className="h-3 w-3 text-[#8C6D1F] shrink-0" />
+                  <span className="line-clamp-1">{homeCms.announcementText}</span>
+                </Link>
+              )}
+
+              <div className="mt-6 flex flex-wrap items-center gap-3.5">
+                <Link
+                  href={homeCms.heroPrimaryCtaHref || '/collection'}
+                  className="rounded-full bg-[#334029] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-[#F7F5EE] shadow-md transition hover:bg-[#25301D] hover:scale-105"
+                >
+                  {homeCms.heroPrimaryCtaLabel || 'Shop Collection'}
+                </Link>
+
+                <Link
+                  href={homeCms.heroSecondaryCtaHref || '/know-leathers'}
+                  className="rounded-full border border-[#8B967E] bg-white/40 px-7 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-[#2B3325] backdrop-blur-xs transition hover:bg-white/75"
+                >
+                  {homeCms.heroSecondaryCtaLabel || 'Our Materials'}
+                </Link>
+              </div>
+
+              <button
+                onClick={() => navigateStage(1)}
+                className="mt-6 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#4F5E3F] hover:text-[#252A22] transition"
+              >
+                <span>Scroll to Preview Collection</span>
+                <ArrowDown className="h-3.5 w-3.5 animate-bounce" />
+              </button>
+            </div>
+
+            {/* Right Column: Studio Arch Frame (Locked LCP Image) */}
+            <div className="lg:col-span-4 relative flex items-center justify-center">
+              <div className="relative flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => navigateStage(1)}
+                  aria-label="Preview featured collection in showcase"
+                  className="relative block bg-transparent text-left h-[290px] w-[220px] sm:h-[370px] sm:w-[285px] md:h-[420px] md:w-[330px] cursor-pointer rounded-t-full border border-[#7E8D6F] p-2.5 transition-transform duration-500 hover:scale-[1.015] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#334029]"
+                >
+                  <span className="relative flex h-full w-full flex-col items-center justify-end overflow-hidden rounded-t-full bg-gradient-to-b from-[#EDE6DA] via-[#E4DCCE] to-[#CFC4B2] shadow-inner">
+                    <span className="pointer-events-none absolute -top-10 -left-10 h-64 w-64 rotate-45 bg-white/30 blur-2xl" />
+
+                    <img
+                      src="/images/backpack.png"
+                      alt={featuredHeroProduct?.name || 'Featured Bio-Leather Carry'}
+                      draggable={false}
+                      loading="eager"
+                      decoding="sync"
+                      fetchPriority="high"
+                      width={260}
+                      height={260}
+                      className="relative z-10 mb-4 max-h-[175px] sm:max-h-[220px] md:max-h-[255px] w-auto object-contain drop-shadow-[0_20px_22px_rgba(30,32,25,0.25)] transition-transform duration-500 hover:scale-105"
+                    />
+
+                    <span className="block h-12 sm:h-14 w-full bg-gradient-to-b from-[#DDD3C3] to-[#C2B6A3] border-t border-white/40" />
                   </span>
-                </h1>
-
-                <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#585E53] md:text-base">
-                  {homeCms.heroSubheadline}
-                </p>
-
-                {homeCms.announcementEnabled && homeCms.announcementText && (
-                  <Link
-                    href={homeCms.announcementLinkHref || '/collection'}
-                    className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#132617]/8 border border-[#132617]/15 px-3.5 py-1.5 text-[11px] font-semibold text-[#132617] hover:bg-[#132617]/12 transition"
-                  >
-                    <Sparkles className="h-3 w-3 text-[#8C6D1F] shrink-0" />
-                    <span className="line-clamp-1">{homeCms.announcementText}</span>
-                  </Link>
-                )}
-
-                <div className="mt-6 flex flex-wrap items-center gap-3.5">
-                  <Link
-                    href={homeCms.heroPrimaryCtaHref || '/collection'}
-                    className="rounded-full bg-[#334029] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-[#F7F5EE] shadow-md transition hover:bg-[#25301D] hover:scale-105"
-                  >
-                    {homeCms.heroPrimaryCtaLabel || 'Shop Collection'}
-                  </Link>
-
-                  <Link
-                    href={homeCms.heroSecondaryCtaHref || '/know-leathers'}
-                    className="rounded-full border border-[#8B967E] bg-white/40 px-7 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-[#2B3325] backdrop-blur-xs transition hover:bg-white/75"
-                  >
-                    {homeCms.heroSecondaryCtaLabel || 'Our Materials'}
-                  </Link>
-                </div>
+                </button>
 
                 <button
                   onClick={() => navigateStage(1)}
-                  className="mt-6 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#4F5E3F] hover:text-[#252A22] transition"
+                  className="absolute -bottom-3 -left-4 sm:-left-8 z-20 w-36 sm:w-44 rounded-t-full rounded-b-2xl border border-white/75 bg-[#F6F4ED]/88 px-4 pt-6 pb-4 text-center shadow-[0_14px_30px_rgba(22,28,20,0.12)] backdrop-blur-md transition hover:scale-105"
                 >
-                  <span>Scroll to Preview Collection</span>
-                  <ArrowDown className="h-3.5 w-3.5 animate-bounce" />
+                  <span className="block text-[9px] font-bold uppercase tracking-[0.2em] text-[#68725E]">
+                    Featured:
+                  </span>
+                  <span className="mt-1 block text-[11px] sm:text-xs font-black uppercase leading-snug text-[#252A22]">
+                    {featuredHeroProduct?.name || 'Obsidian Flap Backpack'}
+                  </span>
+                  <span className="mt-1 block text-[9px] font-semibold uppercase tracking-wider text-[#5A6344]">
+                    {featuredHeroProduct?.material || 'Bio-Leather'}
+                  </span>
                 </button>
               </div>
-
-              {/* Right Column: Studio Arch Frame (Locked LCP Image) */}
-              <div className="lg:col-span-4 relative flex items-center justify-center">
-                <div className="relative flex items-center justify-center">
-                  <button
-                    type="button"
-                    onClick={() => navigateStage(1)}
-                    aria-label="Preview featured collection in showcase"
-                    className="relative block bg-transparent text-left h-[290px] w-[220px] sm:h-[370px] sm:w-[285px] md:h-[420px] md:w-[330px] cursor-pointer rounded-t-full border border-[#7E8D6F] p-2.5 transition-transform duration-500 hover:scale-[1.015] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#334029]"
-                  >
-                    <span className="relative flex h-full w-full flex-col items-center justify-end overflow-hidden rounded-t-full bg-gradient-to-b from-[#EDE6DA] via-[#E4DCCE] to-[#CFC4B2] shadow-inner">
-                      <span className="pointer-events-none absolute -top-10 -left-10 h-64 w-64 rotate-45 bg-white/30 blur-2xl" />
-
-                      <img
-                        src="/images/backpack.png"
-                        alt={featuredHeroProduct?.name || 'Featured Bio-Leather Carry'}
-                        draggable={false}
-                        loading="eager"
-                        decoding="sync"
-                        fetchPriority="high"
-                        width={260}
-                        height={260}
-                        className="relative z-10 mb-4 max-h-[175px] sm:max-h-[220px] md:max-h-[255px] w-auto object-contain drop-shadow-[0_20px_22px_rgba(30,32,25,0.25)] transition-transform duration-500 hover:scale-105"
-                      />
-
-                      <span className="block h-12 sm:h-14 w-full bg-gradient-to-b from-[#DDD3C3] to-[#C2B6A3] border-t border-white/40" />
-                    </span>
-                  </button>
-
-                  <button
-                    onClick={() => navigateStage(1)}
-                    className="absolute -bottom-3 -left-4 sm:-left-8 z-20 w-36 sm:w-44 rounded-t-full rounded-b-2xl border border-white/75 bg-[#F6F4ED]/88 px-4 pt-6 pb-4 text-center shadow-[0_14px_30px_rgba(22,28,20,0.12)] backdrop-blur-md transition hover:scale-105"
-                  >
-                    <span className="block text-[9px] font-bold uppercase tracking-[0.2em] text-[#68725E]">
-                      Featured:
-                    </span>
-                    <span className="mt-1 block text-[11px] sm:text-xs font-black uppercase leading-snug text-[#252A22]">
-                      {featuredHeroProduct?.name || 'Obsidian Flap Backpack'}
-                    </span>
-                    <span className="mt-1 block text-[9px] font-semibold uppercase tracking-wider text-[#5A6344]">
-                      {featuredHeroProduct?.material || 'Bio-Leather'}
-                    </span>
-                  </button>
-                </div>
-              </div>
             </div>
-          </motion.section>
-        )}
+          </div>
+        </section>
+      )}
 
+      <AnimatePresence mode="wait">
         {/* ============================================================== */}
         {/* STAGE 0..4: PRODUCT ARC SHOWCASE WITH COLOR SWATCHES */}
         {/* ============================================================== */}
@@ -836,6 +832,6 @@ export default function HomeExperience() {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.main>
+    </main>
   );
 }
