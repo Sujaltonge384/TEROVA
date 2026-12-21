@@ -4,19 +4,23 @@ import Script from 'next/script';
 import { Plus_Jakarta_Sans, Playfair_Display } from 'next/font/google';
 import './globals.css';
 import { StoreProvider } from '@/context/StoreContext';
-import Drawers from '@/components/Drawers';
-import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister';
-import InstallPrompt from '@/components/pwa/InstallPrompt';
+import DeferredClientShell from '@/components/DeferredClientShell';
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'] });
-const playfair = Playfair_Display({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  style: ['normal', 'italic'],
-  weight: ['400', '500', '600'],
-  variable: '--font-playfair',
+  weight: ['400', '500', '600', '700', '800'],
+  display: 'swap',
 });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://verdant-hide.vercel.app';
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  style: ['italic'],
+  weight: ['400', '500', '600'],
+  variable: '--font-playfair',
+  display: 'swap',
+});
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.terovaa.cv';
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 export const metadata: Metadata = {
@@ -91,6 +95,14 @@ const organizationJsonLd = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={playfair.variable}>
+      <head>
+        <link
+          rel="preload"
+          as="image"
+          href="/images/backpack.png"
+          fetchPriority="high"
+        />
+      </head>
       <body className={jakarta.className}>
         <script
           type="application/ld+json"
@@ -111,9 +123,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <StoreProvider>
           {children}
-          <Drawers />
-          <InstallPrompt />
-          <ServiceWorkerRegister />
+          <DeferredClientShell />
         </StoreProvider>
       </body>
     </html>

@@ -5,11 +5,12 @@ import { useEffect } from 'react';
 
 export default function ServiceWorkerRegister() {
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    const register = () => {
       navigator.serviceWorker
         .register('/sw.js')
         .then((reg) => {
-          // Check for service worker updates automatically
           reg.onupdatefound = () => {
             const installingWorker = reg.installing;
             if (installingWorker) {
@@ -24,7 +25,14 @@ export default function ServiceWorkerRegister() {
             }
           };
         })
-        .catch((err) => console.log('SW registration error:', err));
+        .catch(() => {});
+    };
+
+    if (document.readyState === 'complete') {
+      register();
+    } else {
+      window.addEventListener('load', register, { once: true });
+      return () => window.removeEventListener('load', register);
     }
   }, []);
 
