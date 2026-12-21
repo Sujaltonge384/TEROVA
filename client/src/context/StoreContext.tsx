@@ -2,7 +2,6 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import { trackEvent } from '@/utils/analytics';
@@ -138,10 +137,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const savedCart = localStorage.getItem('TRV_cart');
-    const savedWish = localStorage.getItem('TRV_wishlist');
-    if (savedCart) setCart(JSON.parse(savedCart));
-    if (savedWish) setWishlist(JSON.parse(savedWish));
+    try {
+      const savedCart = localStorage.getItem('TRV_cart');
+      const savedWish = localStorage.getItem('TRV_wishlist');
+      if (savedCart) setCart(JSON.parse(savedCart));
+      if (savedWish) setWishlist(JSON.parse(savedWish));
+    } catch {
+      // Ignore malformed localStorage entries
+    }
 
     const token = localStorage.getItem('TRV_token');
     if (!token) {
@@ -366,32 +369,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            key={toast.id}
-            initial={{ opacity: 0, y: 24, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className={`fixed bottom-6 right-6 z-[60] flex items-center gap-2.5 rounded-full px-5 py-3 text-xs font-bold shadow-2xl ${
-              toast.type === 'error'
-                ? 'bg-rose-600 text-white'
-                : toast.type === 'info'
-                ? 'bg-neutral-800 text-white'
-                : 'bg-[#16171A] text-[#F5F2EB] border border-[#D4AF37]/40'
-            }`}
-          >
-            {toast.type === 'error' ? (
-              <AlertCircle className="h-4 w-4 shrink-0" />
-            ) : toast.type === 'info' ? (
-              <Info className="h-4 w-4 shrink-0" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4 text-[#D4AF37] shrink-0" />
-            )}
-            <span>{toast.message}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-6 right-6 z-[60] flex items-center gap-2.5 rounded-full px-5 py-3 text-xs font-bold shadow-2xl transition-all duration-300 ${
+            toast.type === 'error'
+              ? 'bg-rose-600 text-white'
+              : toast.type === 'info'
+              ? 'bg-neutral-800 text-white'
+              : 'bg-[#16171A] text-[#F5F2EB] border border-[#D4AF37]/40'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          ) : toast.type === 'info' ? (
+            <Info className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 text-[#D4AF37] shrink-0" />
+          )}
+          <span>{toast.message}</span>
+        </div>
+      )}
     </StoreContext.Provider>
   );
 }

@@ -8,14 +8,12 @@ import DeferredClientShell from '@/components/DeferredClientShell';
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
   display: 'swap',
 });
-
 const playfair = Playfair_Display({
   subsets: ['latin'],
   style: ['italic'],
-  weight: ['400', '500', '600'],
+  weight: ['400'],
   variable: '--font-playfair',
   display: 'swap',
 });
@@ -95,14 +93,7 @@ const organizationJsonLd = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={playfair.variable}>
-      <head>
-        <link
-          rel="preload"
-          as="image"
-          href="/images/backpack.png"
-          fetchPriority="high"
-        />
-      </head>
+     
       <body className={jakarta.className}>
         <script
           type="application/ld+json"
@@ -113,7 +104,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <>
             <Script
               src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
-              strategy="afterInteractive"
+              strategy="lazyOnload"
             />
             <Script id="ga4-init" strategy="afterInteractive">
               {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${GA_ID}');`}
