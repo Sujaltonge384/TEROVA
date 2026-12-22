@@ -127,13 +127,13 @@ exports.createPaymentOrder = asyncHandler(async (req, res) => {
   const shippingFee = subtotal >= config.freeShippingThreshold ? 0 : config.flatShippingFee;
   const payableAmount = Math.max(0, subtotal - discount + shippingFee);
 
- const rzp = getRazorpayInstance();
-if (!rzp) {
-  throw Object.assign(
-    new Error('Razorpay is not configured on server (missing RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET).'),
-    { statusCode: 500 }
-  );
-}
+  const rzp = getRazorpayInstance();
+  if (!rzp) {
+    throw Object.assign(
+      new Error('Razorpay is not configured on server (missing RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET).'),
+      { statusCode: 500 }
+    );
+  }
 
   const rzpOrder = await rzp.orders.create({
     amount: Math.round(payableAmount * 100),
@@ -190,39 +190,40 @@ exports.createOrder = asyncHandler(async (req, res) => {
   let rzpPaymentId = '';
 
   if (!isCod) {
-    if (process.env.RAZORPAY_KEY_SECRET) {
-      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = paymentDetails || {};
-      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-        throw Object.assign(new Error('Missing payment verification parameters'), { statusCode: 400 });
-      }
-
-      const expectedSignature = crypto
-        .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-        .digest('hex');
-
-      if (!timingSafeHexEqual(expectedSignature, razorpay_signature)) {
-        throw Object.assign(
-          new Error('Payment verification failed! Invalid payment signature.'),
-          { statusCode: 400 }
-        );
-      }
-
-      // Idempotency: Prevent creating duplicate orders for the same Razorpay payment
-      const existingOrder = await Order.findOne({
-        'paymentDetails.razorpayPaymentId': razorpay_payment_id,
-      });
-      if (existingOrder) {
-        return res.status(200).json({ success: true, order: existingOrder, duplicate: true });
-      }
-
-      rzpOrderId = razorpay_order_id;
-      rzpPaymentId = razorpay_payment_id;
-    } else if (process.env.NODE_ENV === 'production') {
-      throw Object.assign(new Error('Payment gateway secret not configured'), { statusCode: 500 });
-    } else {
-      rzpOrderId = paymentDetails?.razorpay_order_id || `sandbox_${Date.now()}`;
+    if (!process.env.RAZORPAY_KEY_SECRET || !rzp) {
+      throw Object.assign(
+        new Error('Razorpay secret not configured on server (missing RAZORPAY_KEY_SECRET).'),
+        { statusCode: 500 }
+      );
     }
+
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = paymentDetails || {};
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      throw Object.assign(new Error('Missing payment verification parameters'), { statusCode: 400 });
+    }
+
+    const expectedSignature = crypto
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex');
+
+    if (!timingSafeHexEqual(expectedSignature, razorpay_signature)) {
+      throw Object.assign(
+        new Error('Payment verification failed! Invalid payment signature.'),
+        { statusCode: 400 }
+      );
+    }
+
+    // Idempotency: Prevent creating duplicate orders for the same Razorpay payment
+    const existingOrder = await Order.findOne({
+      'paymentDetails.razorpayPaymentId': razorpay_payment_id,
+    });
+    if (existingOrder) {
+      return res.status(200).json({ success: true, order: existingOrder, duplicate: true });
+    }
+
+    rzpOrderId = razorpay_order_id;
+    rzpPaymentId = razorpay_payment_id;
   }
 
   // 2. Validate items, deduct stock atomically with rollback safety
@@ -343,7 +344,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
       paymentDetails: {
         razorpayOrderId: rzpOrderId,
         razorpayPaymentId: rzpPaymentId,
-        sandbox: !isCod && !process.env.RAZORPAY_KEY_SECRET,
+        sandbox: false,
       },
     });
 
@@ -359,6 +360,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
 
     sendEmailSafe({
       to: req.user.email,
+      replyTo: process.env.CARE_EMAIL || 'support@terovaa.cv',
       subject: `Order Confirmed: ${order.orderNumber} — TEROVA Atelier`,
       html: `
         <h2>Thank you for your order, ${shippingAddress.fullName}!</h2>
@@ -461,6 +463,7 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   if (order.user?.email) {
     sendEmailSafe({
       to: order.user.email,
+      replyTo: process.env.CARE_EMAIL || 'support@terovaa.cv',
       subject: `Order ${order.orderNumber} Update: ${order.orderStatus}`,
       html: `<p>Your order <strong>${order.orderNumber}</strong> is now <strong>${order.orderStatus}</strong>.${order.trackingNumber ? ` Tracking Number: <strong>${order.trackingNumber}</strong>` : ''}</p>`,
     });
@@ -497,6 +500,13 @@ exports.requestReturnOrCancel = asyncHandler(async (req, res) => {
     type,
     reason: reason.trim(),
     refundAmount: order.totalAmount,
+  });
+
+  sendEmailSafe({
+    to: process.env.CARE_EMAIL || 'support@terovaa.cv',
+    replyTo: req.user.email,
+    subject: `[${returnReq.rmaNumber}] ${type} Request — Order ${order.orderNumber}`,
+    html: `<p><strong>Order:</strong> ${order.orderNumber} (₹${order.totalAmount})</p><p><strong>Customer:</strong> ${req.user.name} (${req.user.email})</p><p><strong>Reason:</strong> ${reason}</p>`,
   });
 
   res.status(201).json({ success: true, returnRequest: returnReq });
@@ -629,3 +639,6 @@ exports.getOrderInvoice = asyncHandler(async (req, res) => {
 </body>
 </html>`);
   }
+
+  res.json({ success: true, invoice });
+});
