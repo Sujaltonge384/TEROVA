@@ -273,7 +273,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="min-h-screen flex flex-col justify-between bg-[#F6F4EF] text-[#16171A]">
-      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
       <Navbar />
 
       <main className="mx-auto w-full max-w-6xl flex-1 pt-28 pb-20 px-4 sm:px-6 md:px-12">

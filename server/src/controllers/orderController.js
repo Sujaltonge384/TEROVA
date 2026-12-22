@@ -127,20 +127,13 @@ exports.createPaymentOrder = asyncHandler(async (req, res) => {
   const shippingFee = subtotal >= config.freeShippingThreshold ? 0 : config.flatShippingFee;
   const payableAmount = Math.max(0, subtotal - discount + shippingFee);
 
-  const rzp = getRazorpayInstance();
-  if (!rzp) {
-    if (process.env.NODE_ENV === 'production') {
-      throw Object.assign(new Error('Payment gateway not configured'), { statusCode: 500 });
-    }
-    return res.json({
-      success: true,
-      sandbox: true,
-      amount: Math.round(payableAmount * 100),
-      currency: 'INR',
-      shippingFee,
-      razorpayOrderId: `sandbox_order_${Date.now()}`,
-    });
-  }
+ const rzp = getRazorpayInstance();
+if (!rzp) {
+  throw Object.assign(
+    new Error('Razorpay is not configured on server (missing RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET).'),
+    { statusCode: 500 }
+  );
+}
 
   const rzpOrder = await rzp.orders.create({
     amount: Math.round(payableAmount * 100),
@@ -561,15 +554,78 @@ exports.getOrderInvoice = asyncHandler(async (req, res) => {
   };
 
   if (req.query.format === 'html') {
+    const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
     const rows = (order.items || [])
       .map(
         (it) =>
-          `<tr><td>${it.name} (${it.colorName})</td><td>${it.sku}</td><td>${it.quantity}</td><td>₹${it.price}</td><td>₹${it.price * it.quantity}</td></tr>`
+          `<tr>
+            <td>${it.name} (${it.colorName})</td>
+            <td>${it.sku}</td>
+            <td>${it.quantity}</td>
+            <td>&#8377;${fmt(it.price)}</td>
+            <td>&#8377;${fmt(it.price * it.quantity)}</td>
+          </tr>`
       )
       .join('');
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.send(`<!doctype html><html><head><title>${invoice.invoiceNumber}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#16171A}table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #ddd;padding:10px;text-align:left;font-size:13px}.muted{color:#666;font-size:12px}</style></head><body><h1>TAX INVOICE — ${invoice.invoiceNumber}</h1><p class="muted">${invoice.seller.legalName} · ${invoice.seller.address} · GSTIN: ${invoice.seller.gstin}</p><hr/><p><strong>Billed To:</strong> ${invoice.buyer.name}<br/>${invoice.buyer.address}<br/>Phone: ${invoice.buyer.phone}</p><table><thead><tr><th>Item</th><th>SKU</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p>Taxable Value: ₹${invoice.taxableValue} | CGST: ₹${invoice.cgst} | SGST: ₹${invoice.sgst} | IGST: ₹${invoice.igst}</p><h2>Grand Total: ₹${invoice.totalAmount} (${invoice.paymentStatus})</h2><script>window.print()</script></body></html>`);
-  }
 
-  res.json({ success: true, invoice });
-});
+    const discountRow =
+      invoice.discountAmount > 0
+        ? `<p style="color:#047857;">Promo Discount${order.couponCode ? ` (${order.couponCode})` : ''}: &minus;&#8377;${fmt(invoice.discountAmount)}</p>`
+        : '';
+
+    const shippingText =
+      invoice.shippingFee > 0 ? `&#8377;${fmt(invoice.shippingFee)}` : 'Free';
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${invoice.invoiceNumber}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; padding: 36px; color: #16171A; max-width: 820px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.02em; }
+    .muted { color: #555; font-size: 12px; margin: 0 0 16px; }
+    .meta { display: flex; justify-content: space-between; gap: 20px; margin: 18px 0; font-size: 13px; line-height: 1.5; }
+    table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+    th, td { border: 1px solid #ddd; padding: 10px 12px; text-align: left; font-size: 13px; }
+    th { background: #F7F5EE; font-weight: 700; }
+    .summary { text-align: right; font-size: 13px; line-height: 1.7; }
+    .grand { font-size: 18px; font-weight: 800; margin-top: 8px; padding-top: 8px; border-top: 2px solid #132617; }
+  </style>
+</head>
+<body>
+  <h1>TAX INVOICE &mdash; ${invoice.invoiceNumber}</h1>
+  <p class="muted">${invoice.seller.legalName} &middot; ${invoice.seller.address} &middot; GSTIN: ${invoice.seller.gstin}</p>
+  <hr style="border:none;border-top:1px solid #ddd;" />
+  <div class="meta">
+    <div>
+      <strong>Billed To:</strong><br />
+      ${invoice.buyer.name}<br />
+      ${invoice.buyer.address}<br />
+      Phone: ${invoice.buyer.phone}
+    </div>
+    <div style="text-align:right;">
+      <strong>Order #:</strong> ${invoice.orderNumber}<br />
+      <strong>Date:</strong> ${new Date(invoice.issuedAt).toLocaleDateString('en-IN')}<br />
+      <strong>Payment:</strong> ${invoice.paymentMethod} (${invoice.paymentStatus})
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Item</th><th>SKU</th><th>Qty</th><th>Rate</th><th>Total</th></tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="summary">
+    <p>Subtotal: &#8377;${fmt(invoice.subtotalAmount)}</p>
+    ${discountRow}
+    <p>Shipping: ${shippingText}</p>
+    <p class="muted">Taxable Value: &#8377;${invoice.taxableValue} | CGST (6%): &#8377;${invoice.cgst} | SGST (6%): &#8377;${invoice.sgst} | IGST (12%): &#8377;${invoice.igst}</p>
+    <div class="grand">Grand Total: &#8377;${fmt(invoice.totalAmount)} (${invoice.paymentStatus})</div>
+  </div>
+  <script>window.print()</script>
+</body>
+</html>`);
+  }
