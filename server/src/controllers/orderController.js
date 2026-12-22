@@ -69,13 +69,10 @@ const resolveProductAndVariant = async (item) => {
 };
 
 const getRazorpayInstance = () => {
-  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-    return null;
-  }
-  return new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
-  });
+  const keyId = String(process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
+  if (!keyId || !keySecret) return null;
+  return new Razorpay({ key_id: keyId, key_secret: keySecret });
 };
 
 const timingSafeHexEqual = (a, b) => {
@@ -135,15 +132,22 @@ exports.createPaymentOrder = asyncHandler(async (req, res) => {
     );
   }
 
-  const rzpOrder = await rzp.orders.create({
-    amount: Math.round(payableAmount * 100),
-    currency: 'INR',
-    receipt: `trv_${Date.now().toString().slice(-8)}`,
-    notes: {
-      userId: req.user?._id?.toString() || 'guest',
-      couponCode: couponCode || 'NONE',
-    },
-  });
+ let rzpOrder;
+  try {
+    rzpOrder = await rzp.orders.create({
+      amount: Math.round(payableAmount * 100),
+      currency: 'INR',
+      receipt: `trv_${Date.now().toString().slice(-8)}`,
+      notes: {
+        userId: req.user?._id?.toString() || 'guest',
+        couponCode: couponCode || 'NONE',
+      },
+    });
+  } catch (rzpErr) {
+    const desc =
+      rzpErr?.error?.description || rzpErr?.message || 'Razorpay authentication failed';
+    throw Object.assign(new Error(`Razorpay Error: ${desc}`), { statusCode: 502 });
+  }
 
   res.json({
     success: true,
