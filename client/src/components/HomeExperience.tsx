@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { ArrowDown, Sparkles } from 'lucide-react';
 import { apiFetch } from '@/services/api';
 import Navbar from './Navbar';
+import Preloader from './Preloader';
 
 const ShowcaseStages = dynamic(() => import('./ShowcaseStages'), { ssr: false });
 
@@ -42,6 +43,7 @@ const DEFAULT_HOME_CMS = {
 };
 
 export default function HomeExperience() {
+  const [loadingDone, setLoadingDone] = useState(false);
   const [products, setProducts] = useState<any[]>([]);
   const [homeCms, setHomeCms] = useState<any>(DEFAULT_HOME_CMS);
   const [featuredTestimonials, setFeaturedTestimonials] = useState<any[]>([]);
@@ -55,6 +57,25 @@ export default function HomeExperience() {
   const lastScrollTime = useRef<number>(0);
   const touchStartY = useRef<number>(0);
   const extraSectionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('TRV_preloader_shown')) {
+        setLoadingDone(true);
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsers
+    }
+  }, []);
+
+  const handlePreloaderDone = useCallback(() => {
+    try {
+      sessionStorage.setItem('TRV_preloader_shown', '1');
+    } catch {
+      // Ignore storage access errors
+    }
+    setLoadingDone(true);
+  }, []);
 
   const loadRemoteData = useCallback(() => {
     if (dataLoaded) return;
@@ -117,6 +138,10 @@ export default function HomeExperience() {
 
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
+      if (!loadingDone) {
+        e.preventDefault();
+        return;
+      }
       if (stage === products.length && products.length > 0) {
         const scrollTop = extraSectionRef.current?.scrollTop ?? 0;
         if (e.deltaY < 0 && scrollTop <= 2) {
@@ -138,10 +163,11 @@ export default function HomeExperience() {
     };
     window.addEventListener('wheel', onWheel, { passive: false });
     return () => window.removeEventListener('wheel', onWheel);
-  }, [stage, products.length, navigateStage]);
+  }, [loadingDone, stage, products.length, navigateStage]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!loadingDone) return;
       if (stage === products.length && products.length > 0) {
         const scrollTop = extraSectionRef.current?.scrollTop ?? 0;
         if (e.key === 'ArrowUp' && scrollTop <= 2) navigateStage(-1);
@@ -152,13 +178,14 @@ export default function HomeExperience() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stage, products.length, navigateStage]);
+  }, [loadingDone, stage, products.length, navigateStage]);
 
   return (
     <main
       style={{ backgroundColor: activeBg, color: activeText }}
       onTouchStart={(e) => (touchStartY.current = e.touches[0].clientY)}
       onTouchEnd={(e) => {
+        if (!loadingDone) return;
         const diff = touchStartY.current - e.changedTouches[0].clientY;
         if (stage === products.length && products.length > 0) {
           const scrollTop = extraSectionRef.current?.scrollTop ?? 0;
@@ -169,6 +196,8 @@ export default function HomeExperience() {
       }}
       className="relative h-[100dvh] w-full overflow-hidden select-none transition-colors duration-700 ease-in-out"
     >
+      {!loadingDone && <Preloader onComplete={handlePreloaderDone} />}
+
       <Navbar
         transparentMode={isShowcaseActive}
         isDarkTheme={activeVariant?.theme?.isDark ?? false}
@@ -176,7 +205,7 @@ export default function HomeExperience() {
 
       {/* STAGE -1: ZERO-FRAMER, OPTIMIZED NEXT/IMAGE HERO */}
       {stage === -1 && (
-        <section className="relative flex h-full w-full items-center overflow-x-hidden overflow-y-auto bg-gradient-to-br from-[#F7F5EE] via-[#F2F0E6] to-[#DDE4D3]">
+        <section className="relative flex h-full w-full items-start lg:items-center overflow-x-hidden overflow-y-auto bg-gradient-to-br from-[#F7F5EE] via-[#F2F0E6] to-[#DDE4D3]">
           <Image
             src="/images/leaf-top-left.jpg"
             alt=""
@@ -218,7 +247,7 @@ export default function HomeExperience() {
             />
           </svg>
 
-          <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-6 pt-20 pb-10 md:px-12 lg:grid-cols-12">
+          <div className="relative z-10 mx-auto my-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-6 pt-20 pb-10 md:px-12 lg:grid-cols-12">
             <div className="lg:col-span-6 flex flex-col items-start text-left">
               <span className="mb-4 inline-flex items-center rounded-full border border-[#8E9B82]/50 bg-[#F7F5EE]/80 px-4 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[#47543B]">
                 {homeCms.heroEyebrow}
@@ -303,7 +332,7 @@ export default function HomeExperience() {
 
                 <button
                   onClick={() => navigateStage(1)}
-                  className="absolute -bottom-3 -left-4 sm:-left-8 z-20 w-36 sm:w-44 rounded-t-full rounded-b-2xl border border-white/75 bg-[#F6F4ED]/88 px-4 pt-6 pb-4 text-center shadow-[0_14px_30px_rgba(22,28,20,0.12)] backdrop-blur-md transition hover:scale-105"
+                  className="absolute -bottom-3 -left-2 sm:-left-8 z-20 w-36 sm:w-44 rounded-t-full rounded-b-2xl border border-white/75 bg-[#F6F4ED]/88 px-4 pt-6 pb-4 text-center shadow-[0_14px_30px_rgba(22,28,20,0.12)] backdrop-blur-md transition hover:scale-105"
                 >
                   <span className="block text-[9px] font-bold uppercase tracking-[0.2em] text-[#68725E]">
                     Featured:
